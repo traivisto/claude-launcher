@@ -16,12 +16,14 @@ Built, but not yet confirmed in real use.
 
 ## New features
 
+- [ ] **Hide a workspace.** Leave folders that do not belong, such as `archive`, out of the list. Settings shows the hidden ones and can bring them back.
+- [ ] **Update notice.** Check GitHub for a newer release at start and once a day, and show a link to the download.
+- [ ] **Pin workspaces.** Keep favourites at the top.
 - [ ] **Extra folders in a saved prompt.** Choosing the prompt would also tick the folders it needs. Paths differ between computers.
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
 - [ ] **Extra folders for every workspace.** Folders that are always included, so that a shared one such as Downloads doesn't have to be added to each workspace.
 - [ ] **Reopen recent sessions.** List a workspace's latest sessions and continue one instead of always starting a new one.
 - [ ] **Remove an extra folder from the list.** Today a folder can be unticked but stays listed.
-- [ ] **Pin or hide workspaces.** Keep favourites at the top and leave out folders such as `archive`.
 - [ ] **Create a workspace.** Make a new project folder from the popup and open it straight away.
 - [ ] **Clean up attachments.** Show how much space the copies use and delete old ones on request.
 - [ ] **Send to the launcher from File Explorer and Finder.** Right-click files and open the popup with them attached.
@@ -29,6 +31,7 @@ Built, but not yet confirmed in real use.
 - [ ] **Finnish interface.**
 - [ ] **Send straight away in Cowork.** Its link only fills in the prompt, and no way to send it was found.
 - [ ] **Show where the changes are.** In a git project, a background session edits a separate worktree. Show this in the list of sent sessions.
+- [ ] **Suggest a name for a saved prompt.** Waiting for a way that does not need the user to sign in to Claude. Asking Haiku through the `claude` command took 2 to 3 seconds, but needs a sign-in.
 
 ## Internal improvements
 
@@ -36,7 +39,6 @@ Built, but not yet confirmed in real use.
 - [ ] **Keep the app test in the repo.** The popup was tested by driving the real app with a throwaway script. Turn that into `npm run test:app` and run it on Windows and Mac.
 - [ ] **Sign and notarize the Mac app.** Removes the security warning on first open. Needs a paid Apple Developer account.
 - [ ] **Sign the Windows app.** Avoids a possible SmartScreen warning on downloaded copies.
-- [ ] **Update notice.** Tell the user when a newer release exists. Releases are in a private repo, so this needs a sign-in or a public download location.
 - [ ] **Keep settings outside the repo tree.** Launching into a git project can leave `.claude/settings.local.json` showing as an untracked file. Check for this and offer to exclude it locally.
 - [ ] **Log file.** Errors outside the popup are only printed to the console, which an installed app doesn't show.
 - [ ] **Monochrome Mac menu bar icon** that follows light and dark mode.

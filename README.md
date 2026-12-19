@@ -4,7 +4,7 @@ A hotkey popup that opens a Claude Code workspace, with an optional first prompt
 
 ## Install
 
-Download the file for your computer from the [latest release](https://github.com/traivisto/claude-launcher/releases/latest). The repo is private, so sign in to GitHub first. The Claude desktop app must be installed.
+Download the file for your computer from the [latest release](https://github.com/traivisto/claude-launcher/releases/latest). The Claude desktop app must be installed.
 
 **Mac** (`mac-apple-silicon` for M-series Macs, `mac-intel` for older ones)
 
