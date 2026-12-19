@@ -3,8 +3,8 @@ const MAX_SESSIONS = 30
 
 // Follows the sessions sent from here and reports when one needs the user.
 class SessionTracker {
-  constructor({ sessions, list, save, onChange, onAttention, interval = 10000 }) {
-    Object.assign(this, { sessions, list, save, onChange, onAttention, interval })
+  constructor({ sessions, list, save, onChange, onAttention, interval = 10000, waitingInterval = 60000 }) {
+    Object.assign(this, { sessions, list, save, onChange, onAttention, interval, waitingInterval })
     this.timer = null
     this.schedule()
   }
@@ -46,7 +46,10 @@ class SessionTracker {
 
   schedule() {
     clearTimeout(this.timer)
-    if (!this.sessions.some((session) => ACTIVE.has(session.state))) return
+    const active = this.sessions.filter((session) => ACTIVE.has(session.state))
+    if (!active.length) return
+    // Each check starts the claude command, and a session can wait for days.
+    const working = active.some((session) => session.state === 'working')
     this.timer = setTimeout(async () => {
       try {
         await this.refresh()
@@ -54,7 +57,7 @@ class SessionTracker {
         console.error('sessions', error)
         this.schedule()
       }
-    }, this.interval)
+    }, working ? this.interval : this.waitingInterval)
   }
 
   stop() {

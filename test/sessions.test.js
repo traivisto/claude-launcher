@@ -74,3 +74,27 @@ test('a session sent during a refresh is kept', async (t) => {
   await refresh
   assert.deepEqual(tracker.sessions.map((session) => session.id), ['b', 'a'])
 })
+
+test('sessions that only wait for the user are checked less often', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const checksIn = (state, time) => {
+    let checks = 0
+    const tracker = new SessionTracker({
+      sessions: [{ id: 'a', state }],
+      list: () => {
+        checks++
+        return new Promise(() => {})
+      },
+      save: () => {},
+      onChange: () => {},
+      onAttention: () => {}
+    })
+    t.mock.timers.tick(time)
+    tracker.stop()
+    return checks
+  }
+  assert.equal(checksIn('working', 10000), 1)
+  assert.equal(checksIn('waiting', 59000), 0)
+  assert.equal(checksIn('waiting', 60000), 1)
+  assert.equal(checksIn('done', 60000), 0)
+})
