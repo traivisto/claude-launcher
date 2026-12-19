@@ -27,7 +27,8 @@ async function recentSessions(projectsDir, workspace) {
     if (!name.endsWith('.jsonl')) continue
     const file = path.join(dir, name)
     try {
-      sessions.push({ file, time: (await fsp.stat(file)).mtimeMs })
+      const { mtimeMs, size } = await fsp.stat(file)
+      sessions.push({ file, time: mtimeMs, size })
     } catch {
       // Removed while we were looking.
     }
@@ -70,6 +71,26 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+// session file -> { time, size, counts }, so unchanged files are read only once
+const touchCache = new Map()
+
+// How many lines of a session use a file under each of the paths in `needles`.
+async function countTouches({ file, time, size }, needles) {
+  const cached = touchCache.get(file)
+  if (cached?.time === time && cached.size === size && needles.every((needle) => cached.counts.has(needle))) {
+    return cached.counts
+  }
+  const counts = new Map(needles.map((needle) => [needle, 0]))
+  const lines = readline.createInterface({ input: fs.createReadStream(file, 'utf8') })
+  for await (const line of lines) {
+    if (!line.includes('"file_path":')) continue
+    const lower = line.toLowerCase()
+    for (const needle of needles) if (lower.includes(needle)) counts.set(needle, counts.get(needle) + 1)
+  }
+  touchCache.set(file, { time, size, counts })
+  return counts
+}
+
 // Other workspaces that this one's CLAUDE.md names, or whose files its recent
 // sessions worked on.
 async function suggestFolders({ workspace, workspaces, projectsDir }) {
@@ -94,14 +115,11 @@ async function suggestFolders({ workspace, workspaces, projectsDir }) {
     count: 0
   }))
   const sessions = (await recentSessions(projectsDir, workspace)).slice(0, MAX_SESSIONS)
-  for (const { file } of sessions) {
+  const texts = needles.map((needle) => needle.text)
+  for (const session of sessions) {
     try {
-      const lines = readline.createInterface({ input: fs.createReadStream(file, 'utf8') })
-      for await (const line of lines) {
-        if (!line.includes('"file_path":')) continue
-        const lower = line.toLowerCase()
-        for (const needle of needles) if (lower.includes(needle.text)) needle.count++
-      }
+      const counts = await countTouches(session, texts)
+      for (const needle of needles) needle.count += counts.get(needle.text)
     } catch {
       // A session we can't read only means fewer suggestions.
     }

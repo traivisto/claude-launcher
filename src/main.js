@@ -24,6 +24,9 @@ fs.mkdirSync(HOME, { recursive: true })
 app.setPath('userData', path.join(HOME, 'electron'))
 // Windows shows notifications only for an app with an ID.
 app.setAppUserModelId('com.traivisto.claude-launcher')
+// The popup is simple enough to draw without the GPU, which saves about 80 MB
+// of memory. Only measured on Windows.
+if (process.platform === 'win32') app.disableHardwareAcceleration()
 
 let config
 let window
@@ -442,12 +445,12 @@ handle('open-attachments', async () => {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => window && showWindow())
   app.on('before-quit', () => (quitting = true))
   app.on('will-quit', () => globalShortcut.unregisterAll())
   app.on('window-all-closed', () => {})
-  app.on('activate', () => window && showWindow())
-  app.whenReady().then(async () => {
+  // A Mac also sends this during a normal start, which must be able to stay hidden.
+  app.on('activate', () => tracker && showWindow())
+  const started = app.whenReady().then(async () => {
     app.dock?.hide()
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'editMenu' }]) : null)
     config = loadConfig(CONFIG_FILE)
@@ -460,4 +463,6 @@ if (!app.requestSingleInstanceLock()) {
     checkForUpdate()
     if (!hidden || needsSetup) showWindow(needsSetup ? 'settings' : 'launch')
   })
+  // Opening the app again while it starts waits until the popup can answer.
+  app.on('second-instance', () => started.then(() => showWindow()))
 }

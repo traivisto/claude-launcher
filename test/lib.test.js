@@ -58,6 +58,18 @@ test('folders are suggested from CLAUDE.md and from files past sessions used', a
   )
   const found = await suggestFolders({ workspace: at('app'), workspaces, projectsDir })
   assert.deepEqual(found.sort(), [at('app-docs'), at('shared')].sort())
+
+  // An unchanged session is remembered, also for workspaces in another order.
+  const history = path.join(projectsDir, historyDirName(at('app')), 's.jsonl')
+  const read = t.mock.method(fs, 'createReadStream')
+  const suggest = (list) => suggestFolders({ workspace: at('app'), workspaces: list, projectsDir })
+  assert.deepEqual((await suggest([...workspaces].reverse())).sort(), found)
+  assert.equal(read.mock.callCount(), 0)
+  // A changed session and a new workspace are both noticed.
+  fs.appendFileSync(history, `\n${touch('rare')}\n${touch('rare')}\n${[1, 2, 3].map(() => touch('late')).join('\n')}`)
+  assert.ok((await suggest(workspaces)).includes(at('rare')))
+  const late = { path: at('late'), name: 'late', isClaude: true }
+  assert.ok((await suggest([...workspaces, late])).includes(at('late')))
 })
 
 test('settings sync keeps the user\'s own settings and removes only managed folders', (t) => {

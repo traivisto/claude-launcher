@@ -40,10 +40,12 @@ Built, but not yet confirmed in real use.
 - [ ] **Keep settings outside the repo tree.** Launching into a git project can leave `.claude/settings.local.json` showing as an untracked file. Check for this and offer to exclude it locally.
 - [ ] **Log file.** Errors outside the popup are only printed to the console, which an installed app doesn't show.
 - [ ] **Monochrome Mac menu bar icon** that follows light and dark mode.
-- [ ] **Read less session history.** Suggestions read up to five whole session files each time a workspace is selected. Remember the result until a session changes.
+- [ ] **Try drawing without the GPU on a Mac.** On Windows it saves about 80 MB of memory.
 
 ## Done
 
+- [x] Less memory on Windows, a smaller Windows download, and fewer checks on sessions that wait for an answer.
+- [x] Session history is read again only when it has changed.
 - [x] Hide workspaces from the list and bring them back in Settings.
 - [x] Show when a newer version is available.
 - [x] Choose Code or Cowork for each workspace.
