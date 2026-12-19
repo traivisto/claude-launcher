@@ -16,8 +16,6 @@ Built, but not yet confirmed in real use.
 
 ## New features
 
-- [ ] **Hide a workspace.** Leave folders that do not belong, such as `archive`, out of the list. Settings shows the hidden ones and can bring them back.
-- [ ] **Update notice.** Check GitHub for a newer release at start and once a day, and show a link to the download.
 - [ ] **Pin workspaces.** Keep favourites at the top.
 - [ ] **Extra folders in a saved prompt.** Choosing the prompt would also tick the folders it needs. Paths differ between computers.
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
@@ -46,6 +44,8 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Hide workspaces from the list and bring them back in Settings.
+- [x] Show when a newer version is available.
 - [x] Choose Code or Cowork for each workspace.
 - [x] Send the prompt in the background, follow the session, and open it in the desktop app from a notification.
 - [x] Saved prompts per workspace or shared, stored with the projects.

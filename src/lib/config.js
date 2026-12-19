@@ -12,6 +12,8 @@ const DEFAULTS = {
   lastUsed: {},
   // workspace path -> 'cowork' for those that open there instead of in Code
   apps: {},
+  // paths of workspaces left out of the list
+  hidden: [],
   // sessions sent to the background from here
   sessions: []
 }

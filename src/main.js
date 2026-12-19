@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, screen, shell } = require('electron')
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, screen, shell } = require('electron')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -9,6 +9,7 @@ const { attachmentsDir, newBatchDir, copyAttachments } = require('./lib/attachme
 const { deletePrompt, listPrompts, savePrompt } = require('./lib/prompts')
 const { listSessions, openInDesktop, sendInBackground, sessionName, stopSession } = require('./lib/sessions')
 const { SessionTracker } = require('./lib/tracker')
+const { DOWNLOAD_PAGE, isNewer, latestVersion } = require('./lib/updates')
 const { buildPrompt, claudeArgs, coworkUrl, desktopUrl, fitsInLink, launchTerminal, needsPromptFile } = require('./lib/launch')
 
 const HOME = process.env.CLAUDE_LAUNCHER_HOME || path.join(os.homedir(), '.claude-launcher')
@@ -17,6 +18,7 @@ const DRY_RUN = Boolean(process.env.CLAUDE_LAUNCHER_DRY_RUN)
 const CONFIG_FILE = path.join(HOME, 'config.json')
 const PROJECTS_DIR = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects')
 const ASSETS = path.join(__dirname, '..', 'assets')
+const DAY = 24 * 60 * 60 * 1000
 
 fs.mkdirSync(HOME, { recursive: true })
 app.setPath('userData', path.join(HOME, 'electron'))
@@ -30,6 +32,9 @@ let tracker
 let quitting = false
 let hotkeyOk = false
 let workspaces = []
+// The latest release, once GitHub has answered
+let latest = null
+let checkedAt = 0
 let nextAttachment = 1
 const attachments = new Map()
 // Keeps notifications alive until they are used, so clicks aren't lost.
@@ -87,6 +92,7 @@ function showWindow(view = 'launch', error = '') {
   window.show()
   window.focus()
   window.webContents.send('shown', view, error)
+  checkForUpdate()
 }
 
 function toggleWindow() {
@@ -116,6 +122,28 @@ function createTray() {
     ])
   )
   if (process.platform !== 'darwin') tray.on('click', () => showWindow())
+}
+
+// Updates
+
+function updateInfo() {
+  const version = app.getVersion()
+  return { version, checked: Boolean(latest), newer: latest && isNewer(latest, version) ? latest : null }
+}
+
+// Asks GitHub at most once a day. A failed check is tried again the next time
+// the popup opens.
+async function checkForUpdate() {
+  if (Date.now() - checkedAt < DAY) return
+  const before = checkedAt
+  checkedAt = Date.now()
+  try {
+    latest = await latestVersion(net.fetch)
+    window.webContents.send('update', updateInfo())
+  } catch (error) {
+    checkedAt = before
+    console.error('update check', error.message)
+  }
 }
 
 // Sessions running in the background
@@ -319,10 +347,14 @@ function handle(channel, action) {
 
 handle('state', async () => {
   const scan = await scanWorkspaces({ roots: config.roots, projectsDir: PROJECTS_DIR, lastUsed: config.lastUsed })
-  workspaces = scan.workspaces.map((item) => ({ ...item, app: config.apps[item.path] ?? 'code' }))
+  workspaces = scan.workspaces
+    .filter((item) => !config.hidden.includes(item.path))
+    .map((item) => ({ ...item, app: config.apps[item.path] ?? 'code' }))
   return {
     workspaces,
     unreadable: scan.unreadable,
+    hidden: config.hidden.map((dir) => ({ path: dir, name: path.basename(dir) })),
+    update: updateInfo(),
     roots: config.roots,
     hotkey: config.hotkey,
     hotkeyOk,
@@ -355,6 +387,16 @@ handle('set-app', (workspace, name) => {
   if (name === 'cowork') config.apps[workspace] = name
   else delete config.apps[workspace]
   save()
+})
+handle('set-hidden', (workspace, hidden) => {
+  config.hidden = config.hidden.filter((item) => item !== workspace)
+  if (hidden) config.hidden.push(workspace)
+  save()
+})
+handle('open-download-page', async () => {
+  if (DRY_RUN) record({ mode: 'download-page', url: DOWNLOAD_PAGE })
+  else await shell.openExternal(DOWNLOAD_PAGE)
+  window.hide()
 })
 handle('pick-folder', async (workspace) => {
   const picked = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'multiSelections'] })
@@ -415,6 +457,7 @@ if (!app.requestSingleInstanceLock()) {
     hotkeyOk = registerHotkey(config.hotkey)
     const needsSetup = !config.roots.length || !hotkeyOk
     const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin
+    checkForUpdate()
     if (!hidden || needsSetup) showWindow(needsSetup ? 'settings' : 'launch')
   })
 }

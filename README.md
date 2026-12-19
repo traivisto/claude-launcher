@@ -14,6 +14,8 @@ Download the file for your computer from the [latest release](https://github.com
 
 **Windows:** unzip the file into a folder of its own and run `Claude Launcher.exe`.
 
+**Update:** the popup shows an **Update** button when a newer version is out. Download it, quit the launcher from its tray or menu bar icon, and replace the old app in the same place. Your settings are kept.
+
 On first start, add the folder that holds your projects. Settings aren't shared between computers.
 
 ## Use
@@ -32,6 +34,8 @@ Press `Alt+Shift+Space` (change it in Settings), then:
 | `Esc` or ✕ | Close the popup and keep the draft |
 
 Drop files anywhere in the popup to attach them, or paste them. Dropped folders become extra folders.
+
+To leave a folder out of the list, choose it and press **Hide workspace**. Settings lists the hidden ones and can bring them back. The folder itself isn't touched.
 
 ## Code or Cowork
 
@@ -56,6 +60,7 @@ Press `Ctrl+Enter` to send. Claude starts working at once, and a notification te
 - Saved prompts are in the workspace's `.claude/launcher-prompts.json`. Those shown in every workspace are in `launcher-prompts.json` in the folder that holds the workspaces. Both follow the projects if the folders sync. In a git project, the prompts can end up in the repo.
 - Attached files are copied to `~/.claude-launcher/attachments/<workspace>/`, and the prompt lists their paths. Copies are never deleted automatically.
 - Prompts too long to pass directly are saved to a file there, and Claude is asked to read it.
+- The launcher asks GitHub for the latest version number when it starts, and after that at most once a day when you open the popup.
 - Settings are in `~/.claude-launcher/config.json`.
 
 ## Develop

@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('launcher', {
   // Empty for files that exist only in memory, such as pasted screenshots.
   pathFor: (file) => webUtils.getPathForFile(file),
   onShown: (listener) => ipcRenderer.on('shown', (_event, view, error) => listener(view, error)),
+  onUpdate: (listener) => ipcRenderer.on('update', (_event, update) => listener(update)),
   onSessions: (listener) => ipcRenderer.on('sessions', (_event, sessions) => listener(sessions))
 })

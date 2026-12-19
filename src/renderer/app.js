@@ -2,10 +2,12 @@ const api = window.launcher
 const $ = (id) => document.getElementById(id)
 const isMac = api.platform === 'darwin'
 
-let state = { workspaces: [], roots: [], unreadable: [] }
+let state = { workspaces: [], hidden: [], roots: [], unreadable: [] }
 let selected = null
 let attached = []
 let launching = false
+// Settles once the workspaces have been read after the popup opens
+let ready = Promise.resolve()
 let prompts = []
 let editingPrompts = false
 let openPrompt = null
@@ -96,7 +98,9 @@ function renderWorkspaces() {
   if (!rows.length) {
     const text = state.workspaces.length
       ? 'No workspace matches. Try another name.'
-      : 'Add a folder to scan in Settings.'
+      : state.hidden.length
+        ? 'Every workspace is hidden. Show them again in Settings.'
+        : 'Add a folder to scan in Settings.'
     rows.push(element('p', 'hint', text))
   }
   $('workspaces').replaceChildren(...rows)
@@ -124,6 +128,19 @@ function move(step) {
   if (!visible.length) return
   const index = visible.findIndex((item) => item.path === selected?.path)
   select(visible[Math.min(Math.max(index + step, 0), visible.length - 1)])
+}
+
+async function hideWorkspace() {
+  if (!selected) return
+  const { name, path } = selected
+  try {
+    await request('set-hidden', path, true)
+    await refresh()
+    $('search').focus()
+    setStatus(`${name} is hidden. Show it again in Settings.`)
+  } catch (error) {
+    setStatus(error.message, true)
+  }
 }
 
 // Saved prompts
@@ -299,6 +316,7 @@ function canSend() {
 
 function showActions() {
   const enter = isMac ? 'Return' : 'Enter'
+  $('workspace-options').hidden = !selected
   $('send').hidden = !canSend()
   $('terminal').hidden = usesCowork()
   $('desktop-label').textContent = usesCowork() ? 'Open in Cowork' : 'Open in desktop'
@@ -309,9 +327,13 @@ function showActions() {
 
 async function launch(mode) {
   if (launching) return
-  if (!selected) return setStatus('Choose a workspace first', true)
-  if (usesCowork()) mode = 'cowork'
   launching = true
+  await ready
+  if (!selected) {
+    launching = false
+    return setStatus('Choose a workspace first', true)
+  }
+  if (usesCowork()) mode = 'cowork'
   setStatus(mode === 'background' ? 'Sending…' : 'Opening…')
   try {
     await request('launch', {
@@ -433,9 +455,36 @@ function renderSettings() {
   })
   if (!rows.length) rows.push(element('p', 'hint', 'Add the folder that holds your projects. Each folder inside it becomes a workspace.'))
   $('roots').replaceChildren(...rows)
+  $('hidden-group').hidden = !state.hidden.length
+  $('hidden-workspaces').replaceChildren(
+    ...state.hidden.map(({ name, path }) => {
+      const row = element('div', 'root')
+      row.title = path
+      const show = element('button', 'quiet', 'Show')
+      show.setAttribute('aria-label', `Show ${name}`)
+      show.onclick = async () => {
+        await call('set-hidden', path, false)
+        await refresh()
+      }
+      row.append(icon('folder'), element('span', '', name), show)
+      return row
+    })
+  )
   $('hotkey').value = readableHotkey(state.hotkey)
   $('open-at-login').checked = state.openAtLogin
   $('open-at-login').disabled = !state.canOpenAtLogin
+}
+
+function showUpdate({ version, checked, newer }) {
+  $('update').hidden = !newer || $('launch-view').hidden
+  $('update').title = `Version ${newer} is available`
+  $('version').textContent = `Version ${version}`
+  $('version-status').textContent = newer
+    ? `Version ${newer} is available. Quit the launcher before you replace it.`
+    : checked
+      ? 'You have the latest version.'
+      : "Couldn't check for updates. Tries again when you open the launcher."
+  $('get-update').hidden = !newer
 }
 
 function showView(view) {
@@ -449,6 +498,7 @@ function showView(view) {
   $('view-title').textContent = settings ? 'Settings' : 'Sent to Claude'
   $('toggle-settings').hidden = !launching
   $('show-sent').hidden = !launching
+  if (state.update) showUpdate(state.update)
   $('back').hidden = launching
   $('escape-text').textContent = launching ? 'Close, keep draft' : 'Back'
   $('launch-actions').hidden = !launching
@@ -469,6 +519,7 @@ async function refresh() {
   loadPrompts()
   renderSessions(state.sessions)
   renderSettings()
+  showUpdate(state.update)
 }
 
 // Events
@@ -492,6 +543,8 @@ $('app-choice').onchange = (event) => {
   call('set-app', selected.path, selected.app)
 }
 $('send').onclick = () => launch('background')
+$('hide-workspace').onclick = hideWorkspace
+for (const id of ['update', 'get-update']) $(id).onclick = () => call('open-download-page')
 $('review-trust').onclick = () => selected && call('review-trust', selected.path)
 $('show-sent').onclick = () => showView('sent')
 $('prompt').oninput = markUsedPrompt
@@ -591,10 +644,15 @@ document.addEventListener('drop', (event) => {
 })
 
 api.onSessions(renderSessions)
+api.onUpdate((update) => {
+  state.update = update
+  showUpdate(update)
+})
 api.onShown(async (view, error) => {
   const hasDraft = $('prompt').value || $('search').value || attached.length
   if (!hasDraft) selected = null
-  await refresh()
+  ready = refresh()
+  await ready
   showView(view)
   if (error) setStatus(error, true)
 })

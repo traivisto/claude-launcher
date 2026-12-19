@@ -22,6 +22,8 @@
       <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z"/></symbol>
       <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19Z"/></symbol>
       <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.5 5 11.5 0 17M12 3.5c-5 5.5-5 11.5 0 17"/></symbol>
+      <symbol id="icon-hidden" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6ZM4 20 20 4"/><circle cx="12" cy="12" r="2.5"/></symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></symbol>
       <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
     </svg>
 
@@ -32,6 +34,7 @@
         <svg aria-hidden="true"><use href="#icon-search"/></svg>
         <input id="search" type="text" aria-label="Find a workspace" placeholder="Find a workspace" spellcheck="false">
       </div>
+      <button id="update" class="update" hidden>Update</button>
       <button id="show-sent" class="icon-button" aria-label="Sent to Claude" title="Sent to Claude"><svg aria-hidden="true"><use href="#icon-activity"/></svg><span id="sent-count" hidden></span></button>
       <button id="toggle-settings" class="icon-button" aria-label="Settings" title="Settings"><svg aria-hidden="true"><use href="#icon-settings"/></svg></button>
       <button id="close" class="icon-button" aria-label="Close and keep draft" title="Close and keep draft"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
@@ -40,9 +43,12 @@
     <main id="launch-view">
       <div id="workspaces" role="listbox" aria-label="Workspaces"></div>
       <section>
-        <div id="app-choice" role="radiogroup" aria-label="Open in">
-          <label><input type="radio" name="app" value="code" checked><span>Code</span></label>
-          <label><input type="radio" name="app" value="cowork"><span>Cowork</span></label>
+        <div id="workspace-options">
+          <div id="app-choice" role="radiogroup" aria-label="Open in">
+            <label><input type="radio" name="app" value="code" checked><span>Code</span></label>
+            <label><input type="radio" name="app" value="cowork"><span>Cowork</span></label>
+          </div>
+          <button id="hide-workspace" class="quiet">Hide workspace</button>
         </div>
         <div class="group">
           <div class="heading">
@@ -89,6 +95,10 @@
           </div>
           <div id="roots"></div>
         </div>
+        <div id="hidden-group" class="group">
+          <div class="heading"><svg aria-hidden="true"><use href="#icon-hidden"/></svg><span>Hidden workspaces</span></div>
+          <div id="hidden-workspaces"></div>
+        </div>
         <div class="group">
           <label class="heading" for="hotkey"><svg aria-hidden="true"><use href="#icon-keyboard"/></svg>Hotkey</label>
           <div class="field"><input id="hotkey" type="text" readonly aria-describedby="hotkey-help"></div>
@@ -102,6 +112,13 @@
             <svg aria-hidden="true"><use href="#icon-attach"/></svg><span>Copies of files you've attached</span>
             <button id="open-attachments">Open folder</button>
           </div>
+        </div>
+        <div class="group">
+          <div class="heading">
+            <svg aria-hidden="true"><use href="#icon-download"/></svg><span id="version"></span>
+            <button id="get-update" class="primary">Get the update</button>
+          </div>
+          <p id="version-status" class="small"></p>
         </div>
       </section>
     </main>

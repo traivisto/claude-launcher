@@ -98,7 +98,8 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .actions { display: flex; gap: 8px; margin-top: 8px; }
 .actions span { flex: 1; }
 
-#app-choice { align-self: flex-start; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
+#workspace-options { display: flex; align-items: center; justify-content: space-between; }
+#app-choice { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
 #app-choice input { position: absolute; opacity: 0; }
 #app-choice label { position: relative; }
 #app-choice span { display: block; padding: 4px 14px; border-radius: 7px; color: var(--muted); }
@@ -106,6 +107,7 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 #app-choice :checked + span { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 #app-choice :focus-visible + span { outline: 2px solid var(--text); outline-offset: 1px; }
 #launch-actions { display: flex; gap: 8px; }
+.update { padding: 5px 10px; border-color: var(--accent); border-radius: 8px; color: var(--accent); font-size: 13px; font-weight: 600; }
 #show-sent { position: relative; }
 #sent-count { position: absolute; top: -3px; right: -3px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--muted); color: var(--page); font-size: 11px; line-height: 16px; text-align: center; }
 #sent-count.waiting { background: var(--accent); color: var(--on-accent); }
