@@ -13,11 +13,12 @@ Built, but not yet confirmed in real use.
 
 ## New features
 
-- [ ] **Send the first prompt straight away in the desktop app** (requested). Claude's `claude://code/new` link only fills in the prompt, and no documented option sends it. To investigate: start the session with the `claude` command, then open that session in the desktop app. This needs a signed-in and newer `claude` (`--desktop` needs 2.1.285 or later). Don't simulate an Enter key press: it could land in the wrong window, and the folder confirmation appears first.
+- [ ] **Send the first prompt straight away** (requested, design not decided). Tested on Windows on 2026-12-19 with `claude` 2.1.351: `claude --bg` starts working at once, `claude agents --json --all` tells whether it is done or waiting for permission, and `claude --desktop --resume <id>` opens it in the desktop app after `claude stop`. `--desktop` needs a real terminal window. Proposal: `Enter` sends in the background and a notification opens the session in the desktop app. Open questions: continuing after a permission prompt was interrupted, extra folders (each must already be trusted in Claude), changes landing in a separate worktree in git projects, and Mac.
+- [ ] **Choose Code or Cowork per workspace** (requested). `claude://cowork/new` takes several folders and files. Not tried yet.
+- [ ] **Extra folders in a saved prompt.** Choosing the prompt would also tick the folders it needs. Paths differ between computers.
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
 - [ ] **Extra folders for every workspace.** Folders that are always included, so that a shared one such as Downloads doesn't have to be added to each workspace.
 - [ ] **Reopen recent sessions.** List a workspace's latest sessions and continue one instead of always starting a new one.
-- [ ] **Saved prompts.** Reusable first prompts, per workspace or shared, such as "Review the latest changes".
 - [ ] **Remove an extra folder from the list.** Today a folder can be unticked but stays listed.
 - [ ] **Pin or hide workspaces.** Keep favourites at the top and leave out folders such as `archive`.
 - [ ] **Create a workspace.** Make a new project folder from the popup and open it straight away.
@@ -40,6 +41,7 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Saved prompts per workspace or shared, stored with the projects.
 - [x] New look with an indigo accent, icons, last used times, and light and dark themes.
 - [x] Close button and `Esc` hint. Closing keeps the draft.
 - [x] The popup says that extra folders are remembered for the workspace.

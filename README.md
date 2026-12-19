@@ -24,6 +24,7 @@ Press `Alt+Shift+Space` (change it in Settings), then:
 |---|---|
 | Type, `↑` `↓` | Find and choose a workspace |
 | `Tab` | Go to the prompt |
+| `Ctrl+1` to `Ctrl+9` (`⌘` on a Mac) | Use a saved prompt |
 | `Enter` | Open in the Claude desktop app. Confirm the folder there, then press Enter to send |
 | `Ctrl+Enter` | Open a terminal and send the prompt now. Needs a signed-in `claude` command |
 | `Shift+Enter` | New line in the prompt |
@@ -36,6 +37,7 @@ Drop files anywhere in the popup to attach them, or paste them. Dropped folders 
 - Every folder directly inside the folders chosen in Settings is a workspace. Those with a `.claude` folder, a `CLAUDE.md` or Claude Code history come first, most recent at the top.
 - Extra folders are suggested from the workspace's `CLAUDE.md` and from files its recent sessions used. Ticks are remembered per workspace.
 - Opening in the desktop app writes the ticked folders to `permissions.additionalDirectories` in the workspace's `.claude/settings.local.json`. Only entries the launcher added are ever removed. Terminal launches use `--add-dir` instead.
+- Saved prompts are in the workspace's `.claude/launcher-prompts.json`. Those shown in every workspace are in `launcher-prompts.json` in the folder that holds the workspaces. Both follow the projects if the folders sync. In a git project, the prompts can end up in the repo.
 - Attached files are copied to `~/.claude-launcher/attachments/<workspace>/`, and the prompt lists their paths. Copies are never deleted automatically.
 - Prompts too long to pass directly are saved to a file there, and Claude is asked to read it.
 - Settings are in `~/.claude-launcher/config.json`.

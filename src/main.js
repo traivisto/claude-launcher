@@ -6,6 +6,7 @@ const { loadConfig, saveConfig } = require('./lib/config')
 const { scanWorkspaces, suggestFolders } = require('./lib/workspaces')
 const { syncExtraFolders } = require('./lib/claude-settings')
 const { attachmentsDir, newBatchDir, copyAttachments } = require('./lib/attachments')
+const { deletePrompt, listPrompts, savePrompt } = require('./lib/prompts')
 const { buildPrompt, desktopUrl, launchTerminal, needsPromptFile } = require('./lib/launch')
 
 const HOME = process.env.CLAUDE_LAUNCHER_HOME || path.join(os.homedir(), '.claude-launcher')
@@ -44,7 +45,7 @@ function isDirectory(dir) {
 function createWindow() {
   window = new BrowserWindow({
     width: 800,
-    height: 600,
+    height: 650,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e23' : '#ffffff',
     show: false,
     frame: false,
@@ -225,6 +226,9 @@ handle('state', async () => {
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin
   }
 })
+handle('prompts', listPrompts)
+handle('save-prompt', savePrompt)
+handle('delete-prompt', deletePrompt)
 handle('folders', foldersFor)
 handle('set-folder', setFolder)
 handle('pick-folder', async (workspace) => {

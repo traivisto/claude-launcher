@@ -6,6 +6,9 @@ let state = { workspaces: [], roots: [], unreadable: [] }
 let selected = null
 let attached = []
 let launching = false
+let prompts = []
+let editingPrompts = false
+let openPrompt = null
 
 function setStatus(text, isError = false) {
   $('status').textContent = text
@@ -101,6 +104,9 @@ function select(item) {
   if (changed) {
     $('folders').replaceChildren()
     setStatus('')
+    prompts = []
+    showPrompts()
+    loadPrompts()
     renderFolders()
   }
 }
@@ -110,6 +116,94 @@ function move(step) {
   if (!visible.length) return
   const index = visible.findIndex((item) => item.path === selected?.path)
   select(visible[Math.min(Math.max(index + step, 0), visible.length - 1)])
+}
+
+// Saved prompts
+
+async function loadPrompts() {
+  const workspace = selected
+  if (!workspace) return
+  const found = await call('prompts', workspace.path)
+  if (!found || workspace.path !== selected?.path) return
+  prompts = found
+  showPrompts()
+}
+
+function showPrompts() {
+  const buttons = prompts.map((prompt, index) => {
+    const button = element('button', 'saved-prompt')
+    button.title = prompt.text
+    if (prompt.shared) button.append(icon('globe'))
+    button.append(element('span', '', prompt.name))
+    if (editingPrompts) {
+      button.setAttribute('aria-label', `Edit ${prompt.name}`)
+      button.append(icon('edit'))
+    } else if (index < 9) button.append(element('span', 'small', String(index + 1)))
+    button.onclick = () => (editingPrompts ? openPromptDialog(prompt) : usePrompt(prompt))
+    return button
+  })
+  if (!buttons.length) buttons.push(element('p', 'hint', 'Write a prompt below, then save it for next time'))
+  $('prompts').replaceChildren(...buttons)
+  $('edit-prompts').hidden = !prompts.length && !editingPrompts
+  $('edit-prompts').textContent = editingPrompts ? 'Done' : 'Edit'
+  $('edit-prompts').setAttribute('aria-pressed', editingPrompts)
+  markUsedPrompt()
+}
+
+function markUsedPrompt() {
+  const text = $('prompt').value
+  ;[...$('prompts').querySelectorAll('button')].forEach((button, index) => {
+    button.classList.toggle('used', !editingPrompts && prompts[index].text === text)
+  })
+}
+
+function usePrompt(prompt) {
+  const replaced = $('prompt').value.trim() && !prompts.some((item) => item.text === $('prompt').value)
+  $('prompt').focus()
+  $('prompt').select()
+  // Unlike setting the value, this lets Ctrl+Z bring back the earlier text.
+  document.execCommand('insertText', false, prompt.text)
+  setStatus(replaced ? `${isMac ? '⌘' : 'Ctrl+'}Z brings back your text` : '')
+}
+
+function openPromptDialog(prompt) {
+  openPrompt = prompt
+  $('prompt-dialog-title').textContent = prompt ? 'Edit prompt' : 'Save prompt'
+  $('prompt-name').value = prompt?.name ?? ''
+  $('prompt-text').value = prompt?.text ?? $('prompt').value
+  $('prompt-shared').checked = prompt?.shared ?? false
+  $('prompt-delete').hidden = !prompt
+  $('prompt-first').hidden = !prompt
+  $('prompt-error').textContent = ''
+  showPromptPlace()
+  $('prompt-dialog').showModal()
+  $('prompt-name').focus()
+}
+
+function showPromptPlace() {
+  $('prompt-place').textContent = $('prompt-shared').checked
+    ? 'Saved in the folder that holds your workspaces'
+    : `Saved in the .claude folder of ${selected.name}`
+}
+
+async function changePrompt(channel, details) {
+  try {
+    await api.call(channel, selected.path, details)
+    $('prompt-dialog').close()
+    await loadPrompts()
+  } catch (error) {
+    $('prompt-error').textContent = error.message
+  }
+}
+
+function saveOpenPrompt(first) {
+  return changePrompt('save-prompt', {
+    id: openPrompt?.id,
+    name: $('prompt-name').value,
+    text: $('prompt-text').value,
+    shared: $('prompt-shared').checked,
+    first
+  })
 }
 
 // Extra folders
@@ -193,6 +287,7 @@ async function launch(mode) {
       mode
     })
     $('prompt').value = ''
+    markUsedPrompt()
     $('search').value = ''
     attached = []
     renderAttachments()
@@ -271,10 +366,16 @@ async function refresh() {
   state = next
   const current = state.workspaces.find((item) => item.path === selected?.path)
   select(current ?? matches()[0])
+  loadPrompts()
   renderSettings()
 }
 
 // Events
+
+// True while the settings or the prompt dialog covers the launch view.
+function isCovered() {
+  return !$('settings-view').hidden || $('prompt-dialog').open
+}
 
 $('search').oninput = () => {
   const visible = matches()
@@ -283,6 +384,23 @@ $('search').oninput = () => {
 }
 $('terminal').onclick = () => launch('terminal')
 $('desktop').onclick = () => launch('desktop')
+$('prompt').oninput = markUsedPrompt
+$('edit-prompts').onclick = () => {
+  editingPrompts = !editingPrompts
+  showPrompts()
+}
+$('save-prompt').onclick = () => selected && openPromptDialog(null)
+$('prompt-form').onsubmit = (event) => {
+  event.preventDefault()
+  saveOpenPrompt(false)
+}
+$('prompt-form').oninput = () => {
+  $('prompt-error').textContent = ''
+}
+$('prompt-first').onclick = () => saveOpenPrompt(true)
+$('prompt-delete').onclick = () => changePrompt('delete-prompt', openPrompt)
+$('prompt-cancel').onclick = () => $('prompt-dialog').close()
+$('prompt-shared').onchange = showPromptPlace
 $('toggle-settings').onclick = () => showView('settings')
 $('back').onclick = () => showView('launch')
 $('close').onclick = () => call('hide')
@@ -309,14 +427,18 @@ $('hotkey').onkeydown = async (event) => {
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.isComposing) return
+  if (event.isComposing || $('prompt-dialog').open) return
   if (event.key === 'Escape') {
     if (!$('settings-view').hidden) showView('launch')
     else call('hide')
     return
   }
-  if (!$('settings-view').hidden) return
-  if (event.key === 'Enter') {
+  if (isCovered()) return
+  const digit = /^Digit([1-9])$/.exec(event.code)?.[1]
+  if (digit && (isMac ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey) {
+    event.preventDefault()
+    if (prompts[digit - 1]) usePrompt(prompts[digit - 1])
+  } else if (event.key === 'Enter') {
     if (isMac ? event.metaKey : event.ctrlKey) {
       event.preventDefault()
       launch('terminal')
@@ -335,14 +457,14 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('paste', (event) => {
   const files = [...event.clipboardData.files]
-  if (!files.length || !$('settings-view').hidden) return
+  if (!files.length || isCovered()) return
   event.preventDefault()
   addFiles(files)
 })
 
 document.addEventListener('dragover', (event) => {
   event.preventDefault()
-  const usable = event.dataTransfer.types.includes('Files') && $('settings-view').hidden
+  const usable = event.dataTransfer.types.includes('Files') && !isCovered()
   event.dataTransfer.dropEffect = usable ? 'copy' : 'none'
   $('drop').hidden = !usable
 })
@@ -353,7 +475,7 @@ document.addEventListener('drop', (event) => {
   event.preventDefault()
   $('drop').hidden = true
   const files = [...event.dataTransfer.files]
-  if (files.length && $('settings-view').hidden) addFiles(files)
+  if (files.length && !isCovered()) addFiles(files)
 })
 
 api.onShown(async (view) => {
