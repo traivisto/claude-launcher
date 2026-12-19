@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, screen, shell } = require('electron')
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, screen, shell } = require('electron')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -7,7 +7,9 @@ const { scanWorkspaces, suggestFolders } = require('./lib/workspaces')
 const { syncExtraFolders } = require('./lib/claude-settings')
 const { attachmentsDir, newBatchDir, copyAttachments } = require('./lib/attachments')
 const { deletePrompt, listPrompts, savePrompt } = require('./lib/prompts')
-const { buildPrompt, desktopUrl, launchTerminal, needsPromptFile } = require('./lib/launch')
+const { listSessions, openInDesktop, sendInBackground, sessionName, stopSession } = require('./lib/sessions')
+const { SessionTracker } = require('./lib/tracker')
+const { buildPrompt, claudeArgs, coworkUrl, desktopUrl, fitsInLink, launchTerminal, needsPromptFile } = require('./lib/launch')
 
 const HOME = process.env.CLAUDE_LAUNCHER_HOME || path.join(os.homedir(), '.claude-launcher')
 // Records launches in dry-run.json instead of opening anything.
@@ -18,15 +20,20 @@ const ASSETS = path.join(__dirname, '..', 'assets')
 
 fs.mkdirSync(HOME, { recursive: true })
 app.setPath('userData', path.join(HOME, 'electron'))
+// Windows shows notifications only for an app with an ID.
+app.setAppUserModelId('com.traivisto.claude-launcher')
 
 let config
 let window
 let tray
+let tracker
 let quitting = false
 let hotkeyOk = false
 let workspaces = []
 let nextAttachment = 1
 const attachments = new Map()
+// Keeps notifications alive until they are used, so clicks aren't lost.
+const notifications = new Set()
 
 function save() {
   saveConfig(CONFIG_FILE, config)
@@ -68,7 +75,7 @@ function createWindow() {
   return window.loadFile(path.join(__dirname, 'renderer', 'index.html'))
 }
 
-function showWindow(view = 'launch') {
+function showWindow(view = 'launch', error = '') {
   if (!window.isVisible()) {
     const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
     const [width, height] = window.getSize()
@@ -79,7 +86,7 @@ function showWindow(view = 'launch') {
   }
   window.show()
   window.focus()
-  window.webContents.send('shown', view)
+  window.webContents.send('shown', view, error)
 }
 
 function toggleWindow() {
@@ -109,6 +116,73 @@ function createTray() {
     ])
   )
   if (process.platform !== 'darwin') tray.on('click', () => showWindow())
+}
+
+// Sessions running in the background
+
+function createTracker() {
+  tracker = new SessionTracker({
+    // A dry run never asks the claude command about sessions.
+    list: DRY_RUN ? async () => new Map(config.sessions.map((item) => [item.id, item])) : () => listSessions(),
+    sessions: config.sessions,
+    save: (sessions) => {
+      config.sessions = sessions
+      save()
+    },
+    onChange: (sessions) => {
+      window.webContents.send('sessions', sessions)
+      showTrayCount(sessions)
+    },
+    onAttention: notify
+  })
+  showTrayCount(tracker.sessions)
+}
+
+function showTrayCount(sessions) {
+  const waiting = sessions.filter((session) => session.state === 'waiting').length
+  tray.setToolTip(waiting ? `Claude Launcher: ${waiting} waiting for you` : 'Claude Launcher')
+}
+
+function notify(session) {
+  const body = {
+    waiting: 'Claude needs your answer. Click to see the options.',
+    done: 'Claude is done. Click to open in the desktop app.',
+    failed: 'The session ended with an error. Click to open in the desktop app.'
+  }[session.state]
+  const notification = new Notification({ title: session.name, body })
+  const forget = () => notifications.delete(notification)
+  notifications.add(notification)
+  notification.on('click', () => {
+    forget()
+    if (session.state === 'waiting') showWindow('sent')
+    else openSession(session.id).catch((error) => showWindow('sent', error.message))
+  })
+  notification.on('failed', (_event, error) => {
+    forget()
+    console.error('notification', error)
+  })
+  notification.show()
+}
+
+async function openSession(id) {
+  const session = tracker.sessions.find((item) => item.id === id)
+  if (!session) throw new Error('That session is no longer in the list.')
+  if (DRY_RUN) record({ mode: 'open-session', ...session })
+  else await openInDesktop(session)
+  tracker.remove(id)
+  window.hide()
+}
+
+async function openSessionInTerminal(id) {
+  const session = tracker.sessions.find((item) => item.id === id)
+  if (!session) throw new Error('That session is no longer in the list.')
+  await openTerminal({ workspace: session.workspace, args: ['attach', id] })
+  window.hide()
+}
+
+async function openTerminal(options) {
+  if (DRY_RUN) record({ mode: 'terminal', ...options })
+  else await launchTerminal({ ...options, home: HOME })
 }
 
 // Folders and attachments
@@ -162,6 +236,10 @@ async function launch({ workspace, prompt, attachmentIds, mode }) {
     batch = newBatchDir(shared)
     files = await copyAttachments(items, batch)
   }
+  if (mode === 'cowork') {
+    await openInCowork({ workspace, prompt: prompt.trim(), folders, files, batch, shared })
+    return finishLaunch(workspace, attachmentIds)
+  }
   let text = buildPrompt(prompt, files)
   if (needsPromptFile({ mode, workspace, prompt: text })) {
     batch ??= newBatchDir(shared)
@@ -171,7 +249,7 @@ async function launch({ workspace, prompt, attachmentIds, mode }) {
   }
   const readable = batch ? [...folders, shared] : folders
 
-  if (mode === 'desktop') {
+  if (mode !== 'terminal') {
     // Earlier attachments stay readable, so older sessions keep working.
     const earlier = (config.managed[workspace] ?? []).includes(shared)
     const wanted = batch || !earlier ? readable : [...readable, shared]
@@ -181,15 +259,41 @@ async function launch({ workspace, prompt, attachmentIds, mode }) {
       managed: config.managed[workspace]
     })
     save()
+  }
+
+  if (mode === 'background') {
+    if (!prompt.trim()) throw new Error('Write a prompt first')
+    const name = sessionName(prompt)
+    if (DRY_RUN) record({ mode, workspace, prompt: text, name })
+    const id = DRY_RUN ? Date.now().toString(16).slice(-8) : await sendInBackground({ workspace, prompt: text, name })
+    tracker.add({ id, name, workspace })
+  } else if (mode === 'desktop') {
     const url = desktopUrl({ workspace, prompt: text })
     if (DRY_RUN) record({ mode, url })
     else await shell.openExternal(url)
   } else {
-    const options = { workspace, prompt: text, folders: readable, home: HOME }
-    if (DRY_RUN) record({ mode, ...options })
-    else await launchTerminal(options)
+    await openTerminal({ workspace, args: claudeArgs({ prompt: text, folders: readable }) })
   }
 
+  finishLaunch(workspace, attachmentIds)
+}
+
+async function openInCowork({ workspace, prompt, folders, files, batch, shared }) {
+  let url = coworkUrl({ prompt, folders: [workspace, ...folders], files })
+  if (!fitsInLink(url)) {
+    // Hand over one folder that holds the request and every attachment.
+    batch ??= newBatchDir(shared)
+    const file = path.join(batch, 'launcher-prompt.md')
+    fs.writeFileSync(file, buildPrompt(prompt, files.map((item) => path.basename(item))))
+    const text = `My request is too long to pass directly. Read it from launcher-prompt.md in the folder ${path.basename(batch)} and carry it out.`
+    url = coworkUrl({ prompt: text, folders: [workspace, ...folders, batch], files: [] })
+  }
+  if (!fitsInLink(url)) throw new Error('Too many extra folders for Cowork. Untick some, then try again.')
+  if (DRY_RUN) record({ mode: 'cowork', url })
+  else await shell.openExternal(url)
+}
+
+function finishLaunch(workspace, attachmentIds) {
   for (const id of attachmentIds) attachments.delete(id)
   config.lastUsed[workspace] = Date.now()
   save()
@@ -208,29 +312,50 @@ function handle(channel, action) {
       return { value: await action(...args) }
     } catch (error) {
       console.error(channel, error)
-      return { error: error.message }
+      return { error: error.message, needsTrust: error.needsTrust }
     }
   })
 }
 
 handle('state', async () => {
   const scan = await scanWorkspaces({ roots: config.roots, projectsDir: PROJECTS_DIR, lastUsed: config.lastUsed })
-  workspaces = scan.workspaces
+  workspaces = scan.workspaces.map((item) => ({ ...item, app: config.apps[item.path] ?? 'code' }))
   return {
     workspaces,
     unreadable: scan.unreadable,
     roots: config.roots,
     hotkey: config.hotkey,
     hotkeyOk,
+    sessions: tracker.sessions,
     canOpenAtLogin: app.isPackaged,
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin
   }
+})
+handle('sessions', async () => {
+  await tracker.refresh()
+  return tracker.sessions
+})
+handle('open-session', openSession)
+handle('open-session-in-terminal', openSessionInTerminal)
+handle('stop-session', async (id) => {
+  if (!DRY_RUN) await stopSession(id)
+  await tracker.refresh()
+})
+handle('remove-session', (id) => tracker.remove(id))
+handle('review-trust', async (workspace) => {
+  await openTerminal({ workspace, args: [] })
+  window.hide()
 })
 handle('prompts', listPrompts)
 handle('save-prompt', savePrompt)
 handle('delete-prompt', deletePrompt)
 handle('folders', foldersFor)
 handle('set-folder', setFolder)
+handle('set-app', (workspace, name) => {
+  if (name === 'cowork') config.apps[workspace] = name
+  else delete config.apps[workspace]
+  save()
+})
 handle('pick-folder', async (workspace) => {
   const picked = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'multiSelections'] })
   for (const dir of picked.filePaths) setFolder(workspace, dir, true)
@@ -286,6 +411,7 @@ if (!app.requestSingleInstanceLock()) {
     config = loadConfig(CONFIG_FILE)
     await createWindow()
     createTray()
+    createTracker()
     hotkeyOk = registerHotkey(config.hotkey)
     const needsSetup = !config.roots.length || !hotkeyOk
     const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin

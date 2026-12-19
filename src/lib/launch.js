@@ -4,8 +4,10 @@ const { spawn } = require('node:child_process')
 
 // Windows refuses to open links longer than about 2,080 characters.
 const MAX_URL = 2000
-// Keeps the encoded command well under Windows' 32,767 character limit.
-const MAX_TERMINAL_PROMPT = 6000
+// Keeps the encoded command under the 8,191 characters that cmd.exe allows.
+const MAX_TERMINAL_PROMPT = 2000
+// Keeps the whole command well under Windows' 32,767 character limit.
+const MAX_BACKGROUND_PROMPT = 10000
 
 function buildPrompt(prompt, files) {
   const text = prompt.trim()
@@ -20,10 +22,32 @@ function desktopUrl({ workspace, prompt }) {
   return `claude://code/new?${query.join('&')}`
 }
 
+// Cowork takes several folders and real attachments.
+function coworkUrl({ prompt, folders, files }) {
+  const query = [
+    ...(prompt ? [['q', prompt]] : []),
+    ...folders.map((folder) => ['folder', folder]),
+    ...files.map((file) => ['file', file])
+  ]
+  return `claude://cowork/new?${query.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`
+}
+
+function fitsInLink(url) {
+  return url.length <= MAX_URL
+}
+
 function needsPromptFile({ mode, workspace, prompt }) {
-  return mode === 'desktop'
-    ? desktopUrl({ workspace, prompt }).length > MAX_URL
-    : prompt.length > MAX_TERMINAL_PROMPT
+  if (mode === 'desktop') return !fitsInLink(desktopUrl({ workspace, prompt }))
+  return prompt.length > (mode === 'terminal' ? MAX_TERMINAL_PROMPT : MAX_BACKGROUND_PROMPT)
+}
+
+// A launcher started from inside a Claude session must not make the sessions
+// it starts look like part of that one.
+function childEnv() {
+  if (!process.env.CLAUDECODE) return process.env
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !/^(CLAUDECODE$|CLAUDE_(CODE|AGENT|PID))/.test(name))
+  )
 }
 
 function claudeArgs({ prompt, folders }) {
@@ -45,11 +69,10 @@ function psNativeArg(text) {
   return psQuote(escaped)
 }
 
-function windowsScript({ workspace, prompt, folders, command = 'claude' }) {
-  const args = claudeArgs({ prompt, folders }).map(psNativeArg)
+function windowsScript({ workspace, args, command = 'claude' }) {
   return [
     `Set-Location -LiteralPath ${psQuote(workspace)}`,
-    `$launchArgs = @(${args.join(', ')})`,
+    `$launchArgs = @(${args.map(psNativeArg).join(', ')})`,
     `& ${psQuote(command)} @launchArgs`
   ].join('\n')
 }
@@ -58,19 +81,19 @@ function shQuote(text) {
   return `'${text.replace(/'/g, `'\\''`)}'`
 }
 
-function macScript({ workspace, prompt, folders }) {
+function macScript({ workspace, args }) {
   return [
     '#!/bin/zsh -l',
     'rm -f -- "$0"',
     `cd -- ${shQuote(workspace)} || exit 1`,
-    `exec claude ${claudeArgs({ prompt, folders }).map(shQuote).join(' ')}`,
+    `exec claude ${args.map(shQuote).join(' ')}`,
     ''
   ].join('\n')
 }
 
-function start(file, args) {
+function start(file, args, options) {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { detached: true, stdio: 'ignore' })
+    const child = spawn(file, args, { detached: true, stdio: 'ignore', env: childEnv(), ...options })
     child.once('error', reject)
     child.once('spawn', () => {
       child.unref()
@@ -79,31 +102,37 @@ function start(file, args) {
   })
 }
 
-async function launchTerminal({ workspace, prompt, folders, home, command }) {
+// Opens a terminal in the workspace and runs claude there with the arguments.
+async function launchTerminal({ workspace, args, home, command }) {
   if (process.platform === 'darwin') {
     const file = path.join(home, `launch-${Date.now()}.command`)
-    fs.writeFileSync(file, macScript({ workspace, prompt, folders }), { mode: 0o700 })
+    fs.writeFileSync(file, macScript({ workspace, args }), { mode: 0o700 })
     return start('open', ['-a', 'Terminal', file])
   }
   if (process.platform !== 'win32') throw new Error('Terminal launch works on Windows and Mac only.')
 
-  const script = windowsScript({ workspace, prompt, folders, command })
+  const script = windowsScript({ workspace, args, command })
   const encoded = Buffer.from(script, 'utf16le').toString('base64')
   const shell = ['-NoLogo', '-NoExit', '-EncodedCommand', encoded]
   try {
     await start('wt.exe', ['powershell.exe', ...shell])
   } catch {
-    // No Windows Terminal.
-    await start('powershell.exe', shell)
+    // No Windows Terminal. "start" gives PowerShell a window of its own.
+    const line = `"start "" powershell.exe ${shell.join(' ')}"`
+    await start('cmd.exe', ['/d', '/s', '/c', line], { windowsVerbatimArguments: true, windowsHide: true })
   }
 }
 
 module.exports = {
   buildPrompt,
+  childEnv,
   claudeArgs,
+  coworkUrl,
   desktopUrl,
+  fitsInLink,
   launchTerminal,
   macScript,
   needsPromptFile,
+  psQuote,
   windowsScript
 }

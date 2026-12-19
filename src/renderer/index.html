@@ -22,15 +22,17 @@
       <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z"/></symbol>
       <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19Z"/></symbol>
       <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.5 5 11.5 0 17M12 3.5c-5 5.5-5 11.5 0 17"/></symbol>
+      <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
     </svg>
 
     <header>
       <button id="back" class="icon-button" aria-label="Back" title="Back" hidden><svg aria-hidden="true"><use href="#icon-back"/></svg></button>
-      <h1 id="settings-title" hidden>Settings</h1>
+      <h1 id="view-title" hidden></h1>
       <div id="search-field" class="field">
         <svg aria-hidden="true"><use href="#icon-search"/></svg>
         <input id="search" type="text" aria-label="Find a workspace" placeholder="Find a workspace" spellcheck="false">
       </div>
+      <button id="show-sent" class="icon-button" aria-label="Sent to Claude" title="Sent to Claude"><svg aria-hidden="true"><use href="#icon-activity"/></svg><span id="sent-count" hidden></span></button>
       <button id="toggle-settings" class="icon-button" aria-label="Settings" title="Settings"><svg aria-hidden="true"><use href="#icon-settings"/></svg></button>
       <button id="close" class="icon-button" aria-label="Close and keep draft" title="Close and keep draft"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
     </header>
@@ -38,6 +40,10 @@
     <main id="launch-view">
       <div id="workspaces" role="listbox" aria-label="Workspaces"></div>
       <section>
+        <div id="app-choice" role="radiogroup" aria-label="Open in">
+          <label><input type="radio" name="app" value="code" checked><span>Code</span></label>
+          <label><input type="radio" name="app" value="cowork"><span>Cowork</span></label>
+        </div>
         <div class="group">
           <div class="heading">
             <svg aria-hidden="true"><use href="#icon-bookmark"/></svg><span>Saved prompts</span>
@@ -70,6 +76,10 @@
       </section>
     </main>
 
+    <main id="sent-view" hidden>
+      <section id="sent"></section>
+    </main>
+
     <main id="settings-view" hidden>
       <section>
         <div class="group">
@@ -99,8 +109,12 @@
     <footer>
       <span id="escape-hint" class="small"><kbd>Esc</kbd><span id="escape-text">Close, keep draft</span></span>
       <span id="status" role="status"></span>
-      <button id="terminal">Send now in terminal<kbd id="terminal-key">Ctrl Enter</kbd></button>
-      <button id="desktop" class="primary">Open in desktop<kbd id="desktop-key">Enter</kbd></button>
+      <button id="review-trust" hidden>Review in terminal</button>
+      <div id="launch-actions">
+        <button id="terminal">Terminal</button>
+        <button id="send">Send now<kbd id="send-key"></kbd></button>
+        <button id="desktop" class="primary"><span id="desktop-label"></span><kbd id="desktop-key"></kbd></button>
+      </div>
     </footer>
     <dialog id="prompt-dialog" aria-labelledby="prompt-dialog-title">
       <form id="prompt-form" method="dialog">

@@ -25,18 +25,34 @@ Press `Alt+Shift+Space` (change it in Settings), then:
 | Type, `↑` `↓` | Find and choose a workspace |
 | `Tab` | Go to the prompt |
 | `Ctrl+1` to `Ctrl+9` (`⌘` on a Mac) | Use a saved prompt |
-| `Enter` | Open in the Claude desktop app. Confirm the folder there, then press Enter to send |
-| `Ctrl+Enter` | Open a terminal and send the prompt now. Needs a signed-in `claude` command |
+| `Enter` | Open in the desktop app with the prompt filled in. Check it there, then press Enter to send |
+| `Ctrl+Enter` | Send the prompt to Claude straight away, in the background (Code only) |
+| `Ctrl+Shift+Enter` | Send the prompt in a terminal |
 | `Shift+Enter` | New line in the prompt |
 | `Esc` or ✕ | Close the popup and keep the draft |
 
 Drop files anywhere in the popup to attach them, or paste them. Dropped folders become extra folders.
 
+## Code or Cowork
+
+Choose above the prompt where a workspace opens. The choice is remembered for each workspace, and Code is the default.
+
+Cowork opens in the desktop app with the prompt, attachments and extra folders filled in. Confirm the folders there, then press Enter to send. The launcher cannot send the prompt for you in Cowork.
+
+## Sending in the background
+
+Press `Ctrl+Enter` to send. Claude starts working at once, and a notification tells you when it is done or needs an answer. Click the notification to open the session in the desktop app. The pulse button at the top of the popup lists the sessions that you have sent.
+
+- Needs Claude Code 2.1.285 or later, signed in with `claude auth login`. The launcher has to keep running to show notifications.
+- Claude must trust the workspace. If it does not yet, the popup offers to open a terminal where you can accept it.
+- Sessions use your normal Claude Code permission mode. When Claude asks for permission, answer in a terminal, or open the session in the desktop app and ask Claude to continue.
+- In a git project, Claude edits files in a separate worktree under `.claude/worktrees/`. To have it edit the project folder directly, set `{"worktree": {"bgIsolation": "none"}}` in the project's `.claude/settings.json`.
+
 ## How it works
 
 - Every folder directly inside the folders chosen in Settings is a workspace. Those with a `.claude` folder, a `CLAUDE.md` or Claude Code history come first, most recent at the top.
 - Extra folders are suggested from the workspace's `CLAUDE.md` and from files its recent sessions used. Ticks are remembered per workspace.
-- Opening in the desktop app writes the ticked folders to `permissions.additionalDirectories` in the workspace's `.claude/settings.local.json`. Only entries the launcher added are ever removed. Terminal launches use `--add-dir` instead.
+- Sending in the background or opening in the desktop app writes the ticked folders to `permissions.additionalDirectories` in the workspace's `.claude/settings.local.json`. Only entries the launcher added are ever removed. Terminal launches use `--add-dir` instead.
 - Saved prompts are in the workspace's `.claude/launcher-prompts.json`. Those shown in every workspace are in `launcher-prompts.json` in the folder that holds the workspaces. Both follow the projects if the folders sync. In a git project, the prompts can end up in the repo.
 - Attached files are copied to `~/.claude-launcher/attachments/<workspace>/`, and the prompt lists their paths. Copies are never deleted automatically.
 - Prompts too long to pass directly are saved to a file there, and Claude is asked to read it.

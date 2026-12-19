@@ -7,14 +7,15 @@ Ideas, not a schedule. Within each section, the most useful items come first.
 Built, but not yet confirmed in real use.
 
 - [ ] Extra folders reach a session opened in the desktop app (`additionalDirectories` in the workspace's `.claude/settings.local.json`).
-- [ ] "Send now in terminal" with the real `claude` command, once it is signed in.
+- [ ] Sending in a terminal with the real `claude` command.
 - [ ] On a Mac: hotkey, tray icon, drag and drop, pasting images, opening in desktop, opening in Terminal, starting at login.
+- [ ] Opening a workspace in Cowork with a prompt, attachments and extra folders.
+- [ ] On a Mac: sending in the background, notifications and opening the session in the desktop app.
+- [ ] On Windows: that notifications look right and open the session when clicked by hand.
 - [ ] On Windows: "Start when the computer starts" after a real restart.
 
 ## New features
 
-- [ ] **Send the first prompt straight away** (requested, design not decided). Tested on Windows on 2026-12-19 with `claude` 2.1.351: `claude --bg` starts working at once, `claude agents --json --all` tells whether it is done or waiting for permission, and `claude --desktop --resume <id>` opens it in the desktop app after `claude stop`. `--desktop` needs a real terminal window. Proposal: `Enter` sends in the background and a notification opens the session in the desktop app. Open questions: continuing after a permission prompt was interrupted, extra folders (each must already be trusted in Claude), changes landing in a separate worktree in git projects, and Mac.
-- [ ] **Choose Code or Cowork per workspace** (requested). `claude://cowork/new` takes several folders and files. Not tried yet.
 - [ ] **Extra folders in a saved prompt.** Choosing the prompt would also tick the folders it needs. Paths differ between computers.
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
 - [ ] **Extra folders for every workspace.** Folders that are always included, so that a shared one such as Downloads doesn't have to be added to each workspace.
@@ -26,6 +27,8 @@ Built, but not yet confirmed in real use.
 - [ ] **Send to the launcher from File Explorer and Finder.** Right-click files and open the popup with them attached.
 - [ ] **Terminal launch options.** Choose the model, permission mode or a new worktree for a launch.
 - [ ] **Finnish interface.**
+- [ ] **Send straight away in Cowork.** Its link only fills in the prompt, and no way to send it was found.
+- [ ] **Show where the changes are.** In a git project, a background session edits a separate worktree. Show this in the list of sent sessions.
 
 ## Internal improvements
 
@@ -41,6 +44,8 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Choose Code or Cowork for each workspace.
+- [x] Send the prompt in the background, follow the session, and open it in the desktop app from a notification.
 - [x] Saved prompts per workspace or shared, stored with the projects.
 - [x] New look with an indigo accent, icons, last used times, and light and dark themes.
 - [x] Close button and `Esc` hint. Closing keeps the draft.

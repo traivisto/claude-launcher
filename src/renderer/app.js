@@ -14,12 +14,19 @@ function setStatus(text, isError = false) {
   $('status').textContent = text
   $('status').classList.toggle('error', isError)
   $('escape-hint').hidden = Boolean(text)
+  $('review-trust').hidden = true
+}
+
+async function request(channel, ...args) {
+  const { value, error, needsTrust } = await api.invoke(channel, ...args)
+  if (error) throw Object.assign(new Error(error), { needsTrust })
+  return value
 }
 
 // Calls the main process and shows any error in the footer.
 async function call(channel, ...args) {
   try {
-    return await api.call(channel, ...args)
+    return await request(channel, ...args)
   } catch (error) {
     setStatus(error.message, true)
     return undefined
@@ -101,6 +108,7 @@ function select(item) {
   selected = item ?? null
   $('remembered').textContent = selected ? `Remembered for ${selected.name}` : ''
   renderWorkspaces()
+  showActions()
   if (changed) {
     $('folders').replaceChildren()
     setStatus('')
@@ -152,6 +160,7 @@ function showPrompts() {
 
 function markUsedPrompt() {
   const text = $('prompt').value
+  showActions()
   ;[...$('prompts').querySelectorAll('button')].forEach((button, index) => {
     button.classList.toggle('used', !editingPrompts && prompts[index].text === text)
   })
@@ -188,7 +197,7 @@ function showPromptPlace() {
 
 async function changePrompt(channel, details) {
   try {
-    await api.call(channel, selected.path, details)
+    await request(channel, selected.path, details)
     $('prompt-dialog').close()
     await loadPrompts()
   } catch (error) {
@@ -274,13 +283,38 @@ async function addFiles(files) {
 
 // Launching
 
+function hasPrompt() {
+  return Boolean($('prompt').value.trim())
+}
+
+function usesCowork() {
+  return selected?.app === 'cowork'
+}
+
+// Enter opens the desktop app with the prompt filled in. Code can also send the
+// prompt straight away, but Cowork can't.
+function canSend() {
+  return hasPrompt() && !usesCowork()
+}
+
+function showActions() {
+  const enter = isMac ? 'Return' : 'Enter'
+  $('send').hidden = !canSend()
+  $('terminal').hidden = usesCowork()
+  $('desktop-label').textContent = usesCowork() ? 'Open in Cowork' : 'Open in desktop'
+  document.querySelector(`[name=app][value=${usesCowork() ? 'cowork' : 'code'}]`).checked = true
+  $('send-key').textContent = `${isMac ? '⌘' : 'Ctrl'} ${enter}`
+  $('desktop-key').textContent = enter
+}
+
 async function launch(mode) {
   if (launching) return
   if (!selected) return setStatus('Choose a workspace first', true)
+  if (usesCowork()) mode = 'cowork'
   launching = true
-  setStatus('Opening…')
+  setStatus(mode === 'background' ? 'Sending…' : 'Opening…')
   try {
-    await api.call('launch', {
+    await request('launch', {
       workspace: selected.path,
       prompt: $('prompt').value,
       attachmentIds: attached.map((item) => item.id),
@@ -293,10 +327,72 @@ async function launch(mode) {
     renderAttachments()
     setStatus('')
   } catch (error) {
-    setStatus(error.message, true)
+    setStatus(error.needsTrust ? `${error.message} Accept it once, then send again.` : error.message, true)
+    $('review-trust').hidden = !error.needsTrust
   } finally {
     launching = false
   }
+}
+
+// Sessions sent to the background
+
+const STATES = {
+  working: 'Working',
+  waiting: 'Needs your answer',
+  done: 'Done',
+  failed: 'Ended with an error',
+  stopped: 'Stopped'
+}
+
+function workspaceName(path) {
+  return path.split(/[\\/]/).pop()
+}
+
+async function sessionAction(channel, id, text) {
+  setStatus(text)
+  try {
+    await request(channel, id)
+    setStatus('')
+  } catch (error) {
+    setStatus(error.message, true)
+  }
+}
+
+function sessionButton(label, channel, session, text, primary) {
+  const button = element('button', primary ? 'primary' : '', label)
+  button.onclick = () => sessionAction(channel, session.id, text)
+  return button
+}
+
+function renderSessions(sessions) {
+  const rows = sessions.map((session) => {
+    const { state } = session
+    const row = element('div', 'session')
+    const text = element('div', 'session-text')
+    const details = element('span', 'small')
+    details.append(
+      element('span', `state ${state}`, STATES[state] ?? state),
+      ` · ${workspaceName(session.workspace)} · ${lastUsedText({ time: session.startedAt })}`
+    )
+    text.append(element('span', 'session-name', session.name), details)
+    if (state === 'waiting') {
+      text.append(element('span', 'small', 'In the desktop app, ask Claude to continue and it asks you again.'))
+    }
+    row.append(text)
+    const inTerminal = (label) => sessionButton(label, 'open-session-in-terminal', session, 'Opening…')
+    const inDesktop = () => sessionButton('Open in desktop', 'open-session', session, 'Opening…', true)
+    if (state === 'working') row.append(sessionButton('Stop', 'stop-session', session, 'Stopping…'), inTerminal('Watch in terminal'))
+    else if (state === 'waiting') row.append(inTerminal('Answer in terminal'), inDesktop())
+    else row.append(inDesktop(), removeButton(`Remove ${session.name} from this list`, () => call('remove-session', session.id)))
+    return row
+  })
+  if (!rows.length) rows.push(element('p', 'hint', 'Prompts you send appear here until you open them in the desktop app.'))
+  $('sent').replaceChildren(...rows)
+
+  const waiting = sessions.filter((session) => session.state === 'waiting').length
+  $('sent-count').textContent = waiting || sessions.length
+  $('sent-count').hidden = !sessions.length
+  $('sent-count').classList.toggle('waiting', waiting > 0)
 }
 
 // Settings
@@ -344,20 +440,24 @@ function renderSettings() {
 
 function showView(view) {
   const settings = view === 'settings'
+  const launching = view === 'launch'
   $('settings-view').hidden = !settings
-  $('launch-view').hidden = settings
-  $('search-field').hidden = settings
-  $('settings-title').hidden = !settings
-  $('toggle-settings').hidden = settings
-  $('back').hidden = !settings
-  $('escape-text').textContent = settings ? 'Back' : 'Close, keep draft'
-  $('terminal').hidden = settings
-  $('desktop').hidden = settings
+  $('sent-view').hidden = view !== 'sent'
+  $('launch-view').hidden = !launching
+  $('search-field').hidden = !launching
+  $('view-title').hidden = launching
+  $('view-title').textContent = settings ? 'Settings' : 'Sent to Claude'
+  $('toggle-settings').hidden = !launching
+  $('show-sent').hidden = !launching
+  $('back').hidden = launching
+  $('escape-text').textContent = launching ? 'Close, keep draft' : 'Back'
+  $('launch-actions').hidden = !launching
   setStatus('')
   if (settings && !state.hotkeyOk) {
     setStatus(`Another app uses ${readableHotkey(state.hotkey)}. Choose a different hotkey.`, true)
   }
-  if (!settings) $('search').focus()
+  if (launching) $('search').focus()
+  if (view === 'sent') call('sessions')
 }
 
 async function refresh() {
@@ -367,14 +467,15 @@ async function refresh() {
   const current = state.workspaces.find((item) => item.path === selected?.path)
   select(current ?? matches()[0])
   loadPrompts()
+  renderSessions(state.sessions)
   renderSettings()
 }
 
 // Events
 
-// True while the settings or the prompt dialog covers the launch view.
+// True while another view or the prompt dialog covers the launch view.
 function isCovered() {
-  return !$('settings-view').hidden || $('prompt-dialog').open
+  return $('launch-view').hidden || $('prompt-dialog').open
 }
 
 $('search').oninput = () => {
@@ -384,6 +485,15 @@ $('search').oninput = () => {
 }
 $('terminal').onclick = () => launch('terminal')
 $('desktop').onclick = () => launch('desktop')
+$('app-choice').onchange = (event) => {
+  if (!selected) return
+  selected.app = event.target.value
+  showActions()
+  call('set-app', selected.path, selected.app)
+}
+$('send').onclick = () => launch('background')
+$('review-trust').onclick = () => selected && call('review-trust', selected.path)
+$('show-sent').onclick = () => showView('sent')
 $('prompt').oninput = markUsedPrompt
 $('edit-prompts').onclick = () => {
   editingPrompts = !editingPrompts
@@ -429,7 +539,7 @@ $('hotkey').onkeydown = async (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.isComposing || $('prompt-dialog').open) return
   if (event.key === 'Escape') {
-    if (!$('settings-view').hidden) showView('launch')
+    if ($('launch-view').hidden) showView('launch')
     else call('hide')
     return
   }
@@ -441,7 +551,9 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'Enter') {
     if (isMac ? event.metaKey : event.ctrlKey) {
       event.preventDefault()
-      launch('terminal')
+      if (event.shiftKey) launch('terminal')
+      else if (hasPrompt() || usesCowork()) launch('background')
+      else setStatus('Write a prompt first', true)
     } else if (!event.shiftKey && ['search', 'prompt'].includes(event.target.id)) {
       event.preventDefault()
       launch('desktop')
@@ -478,15 +590,15 @@ document.addEventListener('drop', (event) => {
   if (files.length && !isCovered()) addFiles(files)
 })
 
-api.onShown(async (view) => {
+api.onSessions(renderSessions)
+api.onShown(async (view, error) => {
   const hasDraft = $('prompt').value || $('search').value || attached.length
   if (!hasDraft) selected = null
   await refresh()
   showView(view)
+  if (error) setStatus(error, true)
 })
 
-if (isMac) {
-  $('terminal-key').textContent = '⌘ Return'
-  $('desktop-key').textContent = 'Return'
-}
+$('terminal').title = `Send in a terminal (${isMac ? '⇧⌘ Return' : 'Ctrl+Shift+Enter'})`
+showActions()
 renderAttachments()

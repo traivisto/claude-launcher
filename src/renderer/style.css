@@ -35,7 +35,7 @@ header > :not(h1) { -webkit-app-region: no-drag; }
 #search-field { flex: 1; margin-right: 18px; }
 main { flex: 1; min-height: 0; display: flex; }
 #workspaces { width: 270px; padding: 10px; overflow-y: auto; background: var(--side); border-right: 1px solid var(--line); }
-section { flex: 1; min-width: 0; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+section { flex: 1; min-width: 0; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 footer { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 12px 16px; border-top: 1px solid var(--line); }
 
 button, input, textarea { font: inherit; color: inherit; }
@@ -53,7 +53,7 @@ kbd { margin-left: 8px; padding: 0 5px; border: 1px solid currentColor; border-r
 .field { display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); }
 .field input { flex: 1; min-width: 0; padding: 9px 0; border: 0; outline: 0; background: transparent; color: var(--text); }
 .field:focus-within, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-textarea { width: 100%; min-height: 120px; padding: 10px 12px; resize: none; }
+textarea { width: 100%; min-height: 100px; padding: 10px 12px; resize: none; }
 input, textarea { user-select: text; }
 
 .workspace { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; }
@@ -97,6 +97,25 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 #prompt-error:empty { display: none; }
 .actions { display: flex; gap: 8px; margin-top: 8px; }
 .actions span { flex: 1; }
+
+#app-choice { align-self: flex-start; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
+#app-choice input { position: absolute; opacity: 0; }
+#app-choice label { position: relative; }
+#app-choice span { display: block; padding: 4px 14px; border-radius: 7px; color: var(--muted); }
+#app-choice span:hover { background: var(--hover); }
+#app-choice :checked + span { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#app-choice :focus-visible + span { outline: 2px solid var(--text); outline-offset: 1px; }
+#launch-actions { display: flex; gap: 8px; }
+#show-sent { position: relative; }
+#sent-count { position: absolute; top: -3px; right: -3px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--muted); color: var(--page); font-size: 11px; line-height: 16px; text-align: center; }
+#sent-count.waiting { background: var(--accent); color: var(--on-accent); }
+#sent { gap: 0; padding: 4px 16px; }
+#sent > .hint { margin-top: 12px; }
+.session { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.session-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.session-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.state.waiting { color: var(--accent); font-weight: 600; }
+.state.failed { color: var(--error); }
 
 #escape-hint { flex: 1; }
 #escape-hint kbd { margin: 0 8px 0 0; }

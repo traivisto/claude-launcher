@@ -9,7 +9,11 @@ const DEFAULTS = {
   // workspace path -> folders this app wrote to the workspace's Claude settings
   managed: {},
   // workspace path -> time of the last launch from here
-  lastUsed: {}
+  lastUsed: {},
+  // workspace path -> 'cowork' for those that open there instead of in Code
+  apps: {},
+  // sessions sent to the background from here
+  sessions: []
 }
 
 function writeFileAtomic(file, text) {

@@ -7,7 +7,7 @@ const { test } = require('node:test')
 const { attachmentsDir, copyAttachments, newBatchDir, safeName } = require('../src/lib/attachments')
 const { syncExtraFolders } = require('../src/lib/claude-settings')
 const { loadConfig, saveConfig } = require('../src/lib/config')
-const { buildPrompt, claudeArgs, desktopUrl, macScript, needsPromptFile, windowsScript } = require('../src/lib/launch')
+const { buildPrompt, claudeArgs, coworkUrl, desktopUrl, macScript, needsPromptFile, windowsScript } = require('../src/lib/launch')
 const { historyDirName, scanWorkspaces, suggestFolders } = require('../src/lib/workspaces')
 
 function tempDir(t) {
@@ -129,7 +129,18 @@ test('desktop links carry the folder and prompt, and long prompts need a file', 
   assert.equal(url.searchParams.get('q'), prompt)
   assert.equal(needsPromptFile({ mode: 'desktop', workspace, prompt }), false)
   assert.equal(needsPromptFile({ mode: 'desktop', workspace, prompt: 'x'.repeat(2500) }), true)
-  assert.equal(needsPromptFile({ mode: 'terminal', workspace, prompt: 'x'.repeat(2500) }), false)
+  assert.equal(needsPromptFile({ mode: 'background', workspace, prompt: 'x'.repeat(2500) }), false)
+})
+
+test('Cowork links carry every folder and file', () => {
+  const folders = ['C:\\My Work\\R&D', 'C:\\Downloads']
+  const files = ['C:\\x\\kuva ä.png', 'C:\\x\\b.pdf']
+  const url = new URL(coworkUrl({ prompt: 'Lue & vertaa', folders, files }))
+  assert.equal(url.host + url.pathname, 'cowork/new')
+  assert.equal(url.searchParams.get('q'), 'Lue & vertaa')
+  assert.deepEqual(url.searchParams.getAll('folder'), folders)
+  assert.deepEqual(url.searchParams.getAll('file'), files)
+  assert.equal(new URL(coworkUrl({ prompt: '', folders, files: [] })).searchParams.has('q'), false)
 })
 
 test('the PowerShell script passes every argument through unchanged', { skip: process.platform !== 'win32' }, (t) => {
@@ -148,7 +159,7 @@ test('the PowerShell script passes every argument through unchanged', { skip: pr
   ]
   for (const prompt of prompts) {
     // Node would read the leading options itself, so hand it the script first.
-    const script = windowsScript({ workspace, prompt, folders, command: process.execPath })
+    const script = windowsScript({ workspace, args: claudeArgs({ prompt, folders }), command: process.execPath })
       .replace('@launchArgs', `'${echo.replace(/'/g, "''")}' @launchArgs`)
     const encoded = Buffer.from(script, 'utf16le').toString('base64')
     execFileSync('powershell.exe', ['-NoProfile', '-EncodedCommand', encoded])
@@ -159,7 +170,7 @@ test('the PowerShell script passes every argument through unchanged', { skip: pr
 })
 
 test('the Mac script quotes the workspace and prompt', () => {
-  const script = macScript({ workspace: "/Users/x/It's", prompt: "don't $stop", folders: ['/a b'] })
+  const script = macScript({ workspace: "/Users/x/It's", args: claudeArgs({ prompt: "don't $stop", folders: ['/a b'] }) })
   assert.match(script, /^#!\/bin\/zsh -l\n/)
   assert.ok(script.includes(`cd -- '/Users/x/It'\\''s' || exit 1`))
   assert.ok(script.includes(`exec claude '--add-dir' '/a b' '--' 'don'\\''t $stop'`))
