@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, screen, shell } = require('electron')
+const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, screen, shell } = require('electron')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -43,8 +43,9 @@ function isDirectory(dir) {
 
 function createWindow() {
   window = new BrowserWindow({
-    width: 760,
-    height: 560,
+    width: 800,
+    height: 600,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e23' : '#ffffff',
     show: false,
     frame: false,
     resizable: false,

@@ -10,6 +10,7 @@ let launching = false
 function setStatus(text, isError = false) {
   $('status').textContent = text
   $('status').classList.toggle('error', isError)
+  $('escape-hint').hidden = Boolean(text)
 }
 
 // Calls the main process and shows any error in the footer.
@@ -29,9 +30,20 @@ function element(tag, className, text) {
   return node
 }
 
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use')
+  svg.setAttribute('aria-hidden', 'true')
+  use.setAttribute('href', `#icon-${name}`)
+  svg.append(use)
+  return svg
+}
+
 function removeButton(label, onClick) {
-  const button = element('button', 'quiet', '✕')
+  const button = element('button', 'icon-button')
+  button.append(icon('close'))
   button.setAttribute('aria-label', label)
+  button.title = label
   button.onclick = onClick
   return button
 }
@@ -43,10 +55,27 @@ function matches() {
   return state.workspaces.filter((item) => words.every((word) => item.name.toLowerCase().includes(word)))
 }
 
+const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+
+function lastUsedText({ time, isClaude }) {
+  if (!time) return isClaude ? 'Not opened yet' : 'No Claude files'
+  const minutes = Math.floor((Date.now() - time) / 60000)
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return relativeTime.format(-minutes, 'minute')
+  if (minutes < 24 * 60) return relativeTime.format(-Math.floor(minutes / 60), 'hour')
+  const text = relativeTime.format(-Math.floor(minutes / 60 / 24), 'day')
+  return text[0].toUpperCase() + text.slice(1)
+}
+
 function renderWorkspaces() {
   const visible = matches()
   const rows = visible.map((item) => {
-    const row = element('div', item.isClaude ? 'workspace' : 'workspace other', item.name)
+    const row = element('div', item.isClaude ? 'workspace' : 'workspace other')
+    const tile = element('span', 'tile', [...item.name][0].toUpperCase())
+    tile.setAttribute('aria-hidden', 'true')
+    const text = element('span', 'workspace-text')
+    text.append(element('span', 'workspace-name', item.name), element('span', 'small', lastUsedText(item)))
+    row.append(tile, text)
     row.setAttribute('role', 'option')
     row.setAttribute('aria-selected', item.path === selected?.path)
     row.title = item.path
@@ -67,7 +96,7 @@ function renderWorkspaces() {
 function select(item) {
   const changed = item?.path !== selected?.path
   selected = item ?? null
-  $('workspace-name').textContent = selected?.name ?? ''
+  $('remembered').textContent = selected ? `Remembered for ${selected.name}` : ''
   renderWorkspaces()
   if (changed) {
     $('folders').replaceChildren()
@@ -100,7 +129,7 @@ async function renderFolders() {
     row.append(box, element('span', '', folder.name))
     return row
   })
-  if (!rows.length) rows.push(element('p', 'hint', 'Add or drop folders that Claude should also be able to use.'))
+  if (!rows.length) rows.push(element('p', 'hint', 'Add or drop folders Claude should also be able to use'))
   $('folders').replaceChildren(...rows)
 }
 
@@ -111,6 +140,7 @@ function renderAttachments() {
     const chip = element('div', 'chip')
     chip.title = item.name
     chip.append(
+      icon(/\.(png|jpe?g|gif|webp|bmp|heic|svg)$/i.test(item.name) ? 'image' : 'file'),
       element('span', '', item.name),
       removeButton(`Remove ${item.name}`, () => {
         attached = attached.filter((other) => other.id !== item.id)
@@ -120,7 +150,7 @@ function renderAttachments() {
     )
     return chip
   })
-  if (!chips.length) chips.push(element('p', 'hint', 'Drop files anywhere in this window, or paste them.'))
+  if (!chips.length) chips.push(element('p', 'hint', 'Drop files anywhere in this window, or paste them'))
   $('attachments').replaceChildren(...chips)
 }
 
@@ -201,6 +231,7 @@ function renderSettings() {
     const row = element('div', 'root')
     const missing = state.unreadable.includes(root)
     row.append(
+      icon('folder'),
       element('span', '', missing ? `${root} (can't be opened)` : root),
       removeButton(`Remove ${root}`, async () => {
         await call('remove-root', root)
@@ -220,10 +251,13 @@ function showView(view) {
   const settings = view === 'settings'
   $('settings-view').hidden = !settings
   $('launch-view').hidden = settings
-  $('search').disabled = settings
+  $('search-field').hidden = settings
+  $('settings-title').hidden = !settings
+  $('toggle-settings').hidden = settings
+  $('back').hidden = !settings
+  $('escape-text').textContent = settings ? 'Back' : 'Close, keep draft'
   $('terminal').hidden = settings
   $('desktop').hidden = settings
-  $('toggle-settings').textContent = settings ? 'Done' : 'Settings'
   setStatus('')
   if (settings && !state.hotkeyOk) {
     setStatus(`Another app uses ${readableHotkey(state.hotkey)}. Choose a different hotkey.`, true)
@@ -249,7 +283,9 @@ $('search').oninput = () => {
 }
 $('terminal').onclick = () => launch('terminal')
 $('desktop').onclick = () => launch('desktop')
-$('toggle-settings').onclick = () => showView($('settings-view').hidden ? 'settings' : 'launch')
+$('toggle-settings').onclick = () => showView('settings')
+$('back').onclick = () => showView('launch')
+$('close').onclick = () => call('hide')
 $('add-files').onclick = async () => addResult(await call('pick-files'))
 $('add-folder').onclick = async () => {
   if (!selected) return
@@ -327,6 +363,8 @@ api.onShown(async (view) => {
   showView(view)
 })
 
-$('terminal').title = isMac ? 'Command + Return' : 'Ctrl + Enter'
-$('desktop').title = isMac ? 'Return' : 'Enter'
+if (isMac) {
+  $('terminal-key').textContent = '⌘ Return'
+  $('desktop-key').textContent = 'Return'
+}
 renderAttachments()

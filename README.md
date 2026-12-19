@@ -27,7 +27,7 @@ Press `Alt+Shift+Space` (change it in Settings), then:
 | `Enter` | Open in the Claude desktop app. Confirm the folder there, then press Enter to send |
 | `Ctrl+Enter` | Open a terminal and send the prompt now. Needs a signed-in `claude` command |
 | `Shift+Enter` | New line in the prompt |
-| `Esc` | Close the popup and keep the draft |
+| `Esc` or ✕ | Close the popup and keep the draft |
 
 Drop files anywhere in the popup to attach them, or paste them. Dropped folders become extra folders.
 
