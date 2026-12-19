@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <title>Claude Launcher</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <input id="search" type="text" aria-label="Find a workspace" placeholder="Find a workspace" spellcheck="false">
+      <button id="toggle-settings" class="quiet">Settings</button>
+    </header>
+
+    <main id="launch-view">
+      <div id="workspaces" role="listbox" aria-label="Workspaces"></div>
+      <section>
+        <label for="prompt">First prompt for <strong id="workspace-name"></strong></label>
+        <textarea id="prompt" placeholder="Fix the date shown in this screenshot"></textarea>
+
+        <div class="heading">
+          <span>Attachments</span>
+          <button id="add-files" class="quiet">Add files</button>
+        </div>
+        <div id="attachments"></div>
+
+        <div class="heading">
+          <span>Extra folders</span>
+          <button id="add-folder" class="quiet">Add folder</button>
+        </div>
+        <div id="folders"></div>
+      </section>
+    </main>
+
+    <main id="settings-view" hidden>
+      <section>
+        <div class="heading">
+          <span>Folders to scan for workspaces</span>
+          <button id="add-root" class="quiet">Add folder</button>
+        </div>
+        <div id="roots"></div>
+
+        <label for="hotkey">Hotkey</label>
+        <input id="hotkey" type="text" readonly aria-describedby="hotkey-help">
+        <p id="hotkey-help" class="hint">Select the box, then press the new keys.</p>
+
+        <label class="check"><input id="open-at-login" type="checkbox"> Start when the computer starts</label>
+
+        <div class="heading">
+          <span>Copies of files you've attached</span>
+          <button id="open-attachments" class="quiet">Open folder</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span id="status" role="status"></span>
+      <button id="terminal">Send now in terminal</button>
+      <button id="desktop" class="primary">Open in desktop</button>
+    </footer>
+    <div id="drop" hidden>Drop files to attach them, or folders to give Claude access</div>
+    <script src="app.js"></script>
+  </body>
+</html>

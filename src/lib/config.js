@@ -1,0 +1,43 @@
+const fs = require('node:fs')
+const path = require('node:path')
+
+const DEFAULTS = {
+  roots: [],
+  hotkey: 'Alt+Shift+Space',
+  // workspace path -> [{ path, on }]
+  extras: {},
+  // workspace path -> folders this app wrote to the workspace's Claude settings
+  managed: {},
+  // workspace path -> time of the last launch from here
+  lastUsed: {}
+}
+
+function writeFileAtomic(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const temp = `${file}.${process.pid}.tmp`
+  fs.writeFileSync(temp, text)
+  fs.renameSync(temp, file)
+}
+
+function loadConfig(file) {
+  let text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return structuredClone(DEFAULTS)
+    throw error
+  }
+  try {
+    return { ...structuredClone(DEFAULTS), ...JSON.parse(text) }
+  } catch {
+    // Keep the unreadable file so nothing in it is lost.
+    fs.renameSync(file, `${file}.unreadable-${Date.now()}`)
+    return structuredClone(DEFAULTS)
+  }
+}
+
+function saveConfig(file, config) {
+  writeFileAtomic(file, JSON.stringify(config, null, 2) + '\n')
+}
+
+module.exports = { loadConfig, saveConfig, writeFileAtomic }

@@ -1,0 +1,20 @@
+{
+  "name": "claude-launcher",
+  "productName": "Claude Launcher",
+  "version": "0.1.0",
+  "description": "Hotkey popup that opens a Claude Code workspace with a prompt, attachments and extra folders",
+  "main": "src/main.js",
+  "author": "traivisto",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "icons": "node tools/make-icons.js",
+    "build:win": "electron-packager . \"Claude Launcher\" --platform=win32 --arch=x64 --out=dist --overwrite --asar --icon=assets/icon.ico --ignore=\"^/(test|tools|dist|.github)($|/)\"",
+    "build:mac": "electron-packager . \"Claude Launcher\" --platform=darwin --arch=arm64,x64 --out=dist --overwrite --asar --icon=assets/icon.icns --app-bundle-id=com.traivisto.claude-launcher --ignore=\"^/(test|tools|dist|.github)($|/)\""
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}
