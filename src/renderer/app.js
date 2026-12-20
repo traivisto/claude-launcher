@@ -350,7 +350,8 @@ async function launch(mode) {
     attached = []
     renderAttachments()
     setStatus('')
-    if (mode === 'background') {
+    // No ID means that the popup closes instead of showing the list.
+    if (mode === 'background' && id) {
       showView('sent', id)
       ready = refresh()
     }
@@ -510,6 +511,7 @@ function showView(view, justSent = null) {
   $('escape-text').textContent = launching ? 'Close, keep draft' : sentId ? 'Close' : 'Back'
   $('launch-actions').hidden = !launching
   $('new-prompt').hidden = !sentId
+  $('show-after-sending').hidden = view !== 'sent'
   setStatus('')
   if (settings && !state.hotkeyOk) {
     setStatus(`Another app uses ${readableHotkey(state.hotkey)}. Choose a different hotkey.`, true)
@@ -530,6 +532,7 @@ async function refresh() {
   select(current ?? matches()[0])
   loadPrompts()
   renderSessions(state.sessions)
+  $('show-sent-list').checked = state.showSent
   renderSettings()
   showUpdate(state.update)
 }
@@ -559,6 +562,7 @@ $('hide-workspace').onclick = hideWorkspace
 for (const id of ['update', 'get-update']) $(id).onclick = () => call('open-download-page')
 $('review-trust').onclick = () => selected && call('review-trust', selected.path)
 $('show-sent').onclick = () => showView('sent')
+$('show-sent-list').onchange = (event) => call('set-show-sent', event.target.checked)
 $('new-prompt').onclick = () => showView('launch')
 $('prompt').oninput = markUsedPrompt
 $('edit-prompts').onclick = () => {

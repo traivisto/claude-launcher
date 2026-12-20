@@ -176,6 +176,7 @@ function showTrayCount(sessions) {
 
 function notify(session) {
   const body = {
+    working: 'Sent to Claude. Click to see the list.',
     waiting: 'Claude needs your answer. Click to see the options.',
     done: 'Claude is done. Click to open in the desktop app.',
     failed: 'The session ended with an error. Click to open in the desktop app.'
@@ -185,7 +186,7 @@ function notify(session) {
   notifications.add(notification)
   notification.on('click', () => {
     forget()
-    if (session.state === 'waiting') showWindow('sent')
+    if (['working', 'waiting'].includes(session.state)) showWindow('sent')
     else openSession(session.id).catch((error) => showWindow('sent', error.message))
   })
   notification.on('failed', (_event, error) => {
@@ -298,9 +299,12 @@ async function launch({ workspace, prompt, attachmentIds, mode }) {
     if (DRY_RUN) record({ mode, workspace, prompt: text, name })
     const id = DRY_RUN ? Date.now().toString(16).slice(-8) : await sendInBackground({ workspace, prompt: text, name })
     tracker.add({ id, name, workspace })
-    // The popup stays open and shows the session in its list.
-    rememberLaunch(workspace, attachmentIds)
-    return id
+    if (config.showSent) {
+      // The popup stays open and shows the session in its list.
+      rememberLaunch(workspace, attachmentIds)
+      return id
+    }
+    notify({ id, name, state: 'working' })
   } else if (mode === 'desktop') {
     const url = desktopUrl({ workspace, prompt: text })
     if (DRY_RUN) record({ mode, url })
@@ -369,6 +373,7 @@ handle('state', async () => {
     hotkey: config.hotkey,
     hotkeyOk,
     sessions: tracker.sessions,
+    showSent: config.showSent,
     canOpenAtLogin: app.isPackaged,
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin
   }
@@ -382,6 +387,10 @@ handle('open-session-in-terminal', openSessionInTerminal)
 handle('stop-session', async (id) => {
   if (!DRY_RUN) await stopSession(id)
   await tracker.refresh()
+})
+handle('set-show-sent', (showSent) => {
+  config.showSent = showSent
+  save()
 })
 handle('remove-session', (id) => tracker.remove(id))
 handle('review-trust', async (workspace) => {

@@ -47,6 +47,8 @@ Cowork opens in the desktop app with the prompt, attachments and extra folders f
 
 Press `Ctrl+Enter` to send. Claude starts working at once, and the popup shows the session in the list of those you have sent. Press `Esc` to close it, or **New prompt** to send another. A notification tells you when it is done or needs an answer. Click the notification to open the session in the desktop app. The pulse button at the top of the popup opens the list at any time.
 
+To have the popup close after sending instead, untick **Show this list after sending** at the bottom of the list. A notification then confirms that the prompt was sent.
+
 - Needs Claude Code 2.1.285 or later, signed in with `claude auth login`. The launcher has to keep running to show notifications.
 - Claude must trust the workspace. If it does not yet, the popup offers to open a terminal where you can accept it.
 - Sessions use your normal Claude Code permission mode. When Claude asks for permission, answer in a terminal, or open the session in the desktop app and ask Claude to continue.
