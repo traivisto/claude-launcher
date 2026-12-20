@@ -2,7 +2,7 @@ const api = window.launcher
 const $ = (id) => document.getElementById(id)
 const isMac = api.platform === 'darwin'
 
-let state = { workspaces: [], hidden: [], roots: [], unreadable: [] }
+let state = { workspaces: [], hidden: [], roots: [], unreadable: [], sessions: [] }
 let selected = null
 let attached = []
 let launching = false
@@ -11,6 +11,8 @@ let ready = Promise.resolve()
 let prompts = []
 let editingPrompts = false
 let openPrompt = null
+// The session just sent, while the list that opened after sending is showing
+let sentId = null
 
 function setStatus(text, isError = false) {
   $('status').textContent = text
@@ -336,7 +338,7 @@ async function launch(mode) {
   if (usesCowork()) mode = 'cowork'
   setStatus(mode === 'background' ? 'Sending…' : 'Opening…')
   try {
-    await request('launch', {
+    const id = await request('launch', {
       workspace: selected.path,
       prompt: $('prompt').value,
       attachmentIds: attached.map((item) => item.id),
@@ -348,6 +350,11 @@ async function launch(mode) {
     attached = []
     renderAttachments()
     setStatus('')
+    // No ID means that the popup closes instead of showing the list.
+    if (mode === 'background' && id) {
+      showView('sent', id)
+      ready = refresh()
+    }
   } catch (error) {
     setStatus(error.needsTrust ? `${error.message} Accept it once, then send again.` : error.message, true)
     $('review-trust').hidden = !error.needsTrust
@@ -389,7 +396,7 @@ function sessionButton(label, channel, session, text, primary) {
 function renderSessions(sessions) {
   const rows = sessions.map((session) => {
     const { state } = session
-    const row = element('div', 'session')
+    const row = element('div', session.id === sentId ? 'session just-sent' : 'session')
     const text = element('div', 'session-text')
     const details = element('span', 'small')
     details.append(
@@ -487,7 +494,8 @@ function showUpdate({ version, checked, newer }) {
   $('get-update').hidden = !newer
 }
 
-function showView(view) {
+function showView(view, justSent = null) {
+  sentId = justSent
   const settings = view === 'settings'
   const launching = view === 'launch'
   $('settings-view').hidden = !settings
@@ -500,14 +508,20 @@ function showView(view) {
   $('show-sent').hidden = !launching
   if (state.update) showUpdate(state.update)
   $('back').hidden = launching
-  $('escape-text').textContent = launching ? 'Close, keep draft' : 'Back'
+  $('escape-text').textContent = launching ? 'Close, keep draft' : sentId ? 'Close' : 'Back'
   $('launch-actions').hidden = !launching
+  $('new-prompt').hidden = !sentId
+  $('show-after-sending').hidden = view !== 'sent'
   setStatus('')
   if (settings && !state.hotkeyOk) {
     setStatus(`Another app uses ${readableHotkey(state.hotkey)}. Choose a different hotkey.`, true)
   }
   if (launching) $('search').focus()
-  if (view === 'sent') call('sessions')
+  if (sentId) $('new-prompt').focus()
+  if (view === 'sent') {
+    renderSessions(state.sessions)
+    call('sessions')
+  }
 }
 
 async function refresh() {
@@ -518,6 +532,7 @@ async function refresh() {
   select(current ?? matches()[0])
   loadPrompts()
   renderSessions(state.sessions)
+  $('show-sent-list').checked = state.showSent
   renderSettings()
   showUpdate(state.update)
 }
@@ -547,6 +562,8 @@ $('hide-workspace').onclick = hideWorkspace
 for (const id of ['update', 'get-update']) $(id).onclick = () => call('open-download-page')
 $('review-trust').onclick = () => selected && call('review-trust', selected.path)
 $('show-sent').onclick = () => showView('sent')
+$('show-sent-list').onchange = (event) => call('set-show-sent', event.target.checked)
+$('new-prompt').onclick = () => showView('launch')
 $('prompt').oninput = markUsedPrompt
 $('edit-prompts').onclick = () => {
   editingPrompts = !editingPrompts
@@ -592,7 +609,7 @@ $('hotkey').onkeydown = async (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.isComposing || $('prompt-dialog').open) return
   if (event.key === 'Escape') {
-    if ($('launch-view').hidden) showView('launch')
+    if ($('launch-view').hidden && !sentId) showView('launch')
     else call('hide')
     return
   }
@@ -643,7 +660,10 @@ document.addEventListener('drop', (event) => {
   if (files.length && !isCovered()) addFiles(files)
 })
 
-api.onSessions(renderSessions)
+api.onSessions((sessions) => {
+  state.sessions = sessions
+  renderSessions(sessions)
+})
 api.onUpdate((update) => {
   state.update = update
   showUpdate(update)
@@ -651,6 +671,8 @@ api.onUpdate((update) => {
 api.onShown(async (view, error) => {
   const hasDraft = $('prompt').value || $('search').value || attached.length
   if (!hasDraft) selected = null
+  // Don't leave the list from the last send showing while the workspaces are read.
+  showView('launch')
   ready = refresh()
   await ready
   showView(view)

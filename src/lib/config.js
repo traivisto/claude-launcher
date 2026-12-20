@@ -15,7 +15,9 @@ const DEFAULTS = {
   // paths of workspaces left out of the list
   hidden: [],
   // sessions sent to the background from here
-  sessions: []
+  sessions: [],
+  // show that list after sending, instead of closing the popup
+  showSent: true
 }
 
 function writeFileAtomic(file, text) {

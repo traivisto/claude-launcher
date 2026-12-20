@@ -44,6 +44,7 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Sending in the background opens the list of sent sessions instead of closing the popup. This can be turned off in the list.
 - [x] Less memory on Windows, a smaller Windows download, and fewer checks on sessions that wait for an answer.
 - [x] Session history is read again only when it has changed.
 - [x] Hide workspaces from the list and bring them back in Settings.
