@@ -3,8 +3,8 @@ const MAX_SESSIONS = 30
 
 // Follows the sessions sent from here and reports when one needs the user.
 class SessionTracker {
-  constructor({ sessions, list, save, onChange, onAttention, interval = 10000, waitingInterval = 60000 }) {
-    Object.assign(this, { sessions, list, save, onChange, onAttention, interval, waitingInterval })
+  constructor({ sessions, list, save, onChange, onAttention, interval = 10000, waitingInterval = 60000, grace = 30000 }) {
+    Object.assign(this, { sessions, list, save, onChange, onAttention, interval, waitingInterval, grace })
     this.timer = null
     this.schedule()
   }
@@ -32,8 +32,10 @@ class SessionTracker {
     const next = []
     for (const session of this.sessions) {
       const found = current.get(session.id)
-      // Sessions added while Claude was answering aren't in the answer yet.
-      if (!found && asked.has(session.id)) continue
+      // Sessions added while Claude was answering aren't in the answer yet, and
+      // one that was just sent may take a moment to be listed.
+      const isNew = !asked.has(session.id) || Date.now() - session.startedAt < this.grace
+      if (!found && !isNew) continue
       const state = found?.state ?? session.state
       const changed = { ...session, state }
       next.push(changed)

@@ -298,6 +298,9 @@ async function launch({ workspace, prompt, attachmentIds, mode }) {
     if (DRY_RUN) record({ mode, workspace, prompt: text, name })
     const id = DRY_RUN ? Date.now().toString(16).slice(-8) : await sendInBackground({ workspace, prompt: text, name })
     tracker.add({ id, name, workspace })
+    // The popup stays open and shows the session in its list.
+    rememberLaunch(workspace, attachmentIds)
+    return id
   } else if (mode === 'desktop') {
     const url = desktopUrl({ workspace, prompt: text })
     if (DRY_RUN) record({ mode, url })
@@ -324,10 +327,14 @@ async function openInCowork({ workspace, prompt, folders, files, batch, shared }
   else await shell.openExternal(url)
 }
 
-function finishLaunch(workspace, attachmentIds) {
+function rememberLaunch(workspace, attachmentIds) {
   for (const id of attachmentIds) attachments.delete(id)
   config.lastUsed[workspace] = Date.now()
   save()
+}
+
+function finishLaunch(workspace, attachmentIds) {
+  rememberLaunch(workspace, attachmentIds)
   window.hide()
 }
 

@@ -40,7 +40,8 @@ test('the tracker reports each change that needs the user once', async (t) => {
     save: (sessions) => (saved = sessions),
     onChange: () => {},
     onAttention: (session) => attention.push(`${session.id} ${session.state}`),
-    interval: 1e6
+    interval: 1e6,
+    grace: 0
   })
   t.after(() => tracker.stop())
   tracker.add({ id: 'a', name: 'A', workspace: 'w' })
@@ -73,6 +74,25 @@ test('a session sent during a refresh is kept', async (t) => {
   answer(new Map([['a', { state: 'working' }]]))
   await refresh
   assert.deepEqual(tracker.sessions.map((session) => session.id), ['b', 'a'])
+})
+
+test('a session that was just sent stays until the claude command lists it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const tracker = new SessionTracker({
+    sessions: [],
+    list: async () => new Map(),
+    save: () => {},
+    onChange: () => {},
+    onAttention: () => {},
+    interval: 1e6
+  })
+  t.after(() => tracker.stop())
+  tracker.add({ id: 'a' })
+  await tracker.refresh()
+  assert.equal(tracker.sessions.length, 1)
+  t.mock.timers.tick(30000)
+  await tracker.refresh()
+  assert.equal(tracker.sessions.length, 0)
 })
 
 test('sessions that only wait for the user are checked less often', (t) => {
