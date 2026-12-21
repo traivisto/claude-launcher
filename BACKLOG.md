@@ -45,6 +45,8 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Clearer popup: the prompt comes first with the saved prompts below it, links last, and everything that opens something is at the bottom.
+- [x] Links and saved prompts change with the profile. Each can show in one, several or all of them.
 - [x] Profiles: named sets of extra folders for one workspace, each with an optional saved prompt to fill in. The search finds them too.
 - [x] Remove an extra folder from the list. It is not suggested again.
 - [x] Open the workspace folder in File Explorer or PowerShell, or on a Mac in Finder or Terminal.

@@ -8,13 +8,16 @@ let attached = []
 let launching = false
 // Settles once the workspaces have been read after the popup opens
 let ready = Promise.resolve()
+// All of the workspace's prompts, and those that show in the current profile
+let allPrompts = []
 let prompts = []
 let editingPrompts = false
 let openPrompt = null
+let allLinks = []
 let links = []
 let editingLinks = false
 let openLinkItem = null
-// The workspace that `prompts` belong to, once they have been read
+// The workspace that `allPrompts` belong to, once they have been read
 let promptsFor = null
 let promptsReady = Promise.resolve()
 let editingProfiles = false
@@ -166,12 +169,10 @@ function select(item) {
     setStatus('')
     clearFilled()
     editingProfiles = false
-    prompts = []
+    allPrompts = []
     promptsFor = null
-    showPrompts()
     promptsReady = loadPrompts()
-    links = []
-    showLinks()
+    allLinks = []
     loadLinks()
   }
   showProfiles()
@@ -180,6 +181,8 @@ function select(item) {
     shownKey = key
     $('folders').replaceChildren()
     renderFolders()
+    showPrompts()
+    showLinks()
     fillPrompt()
   }
 }
@@ -223,9 +226,6 @@ function showProfiles() {
   const visible = Boolean(selected) && (hasProfiles(selected) || Boolean(currentProfile(selected).promptId))
   $('profile-group').hidden = !visible
   $('first-profile').hidden = !selected || visible
-  $('remembered').textContent = !selected
-    ? ''
-    : `Remembered for ${selected.name}${visible ? ` · ${currentProfile(selected).name}` : ''}`
   if (!visible) return
   const buttons = selected.profiles.list.map((profile) => {
     const current = profile.id === selected.profile
@@ -243,6 +243,50 @@ function showProfiles() {
   $('edit-profiles').setAttribute('aria-pressed', editingProfiles)
 }
 
+// Whether a link or prompt shows in the current profile. One whose profiles
+// are all missing, deleted or on another computer, shows in every profile.
+function inProfile(item) {
+  if (!item.profiles || !selected) return true
+  const names = selected.profiles.list.map((profile) => profile.name.toLowerCase())
+  const wanted = item.profiles.map((name) => name.toLowerCase())
+  if (!wanted.some((name) => names.includes(name))) return true
+  return wanted.includes(currentProfile(selected).name.toLowerCase())
+}
+
+// Lists the profiles a link or prompt can show in. A new one starts in the
+// current profile.
+function showProfileChoice(id, item) {
+  $(id).hidden = !hasProfiles(selected)
+  const names = selected.profiles.list.map((profile) => profile.name)
+  const known = names.filter((name) => item?.profiles?.some((other) => other.toLowerCase() === name.toLowerCase()))
+  const ticked = item ? (known.length ? known : names) : [currentProfile(selected).name]
+  $(id).querySelector('div').replaceChildren(
+    ...names.map((name) => {
+      const label = element('label', 'check')
+      const box = element('input')
+      box.type = 'checkbox'
+      box.value = name
+      box.checked = ticked.includes(name)
+      label.append(box, element('span', '', name))
+      return label
+    })
+  )
+}
+
+// The chosen profiles, or none for all of them. Keeps the names of profiles
+// that only another computer has.
+function chosenProfiles(id, item) {
+  const before = item?.profiles ?? []
+  if (!hasProfiles(selected)) return before
+  const boxes = [...$(id).querySelectorAll('input')]
+  const chosen = boxes.filter((box) => box.checked).map((box) => box.value)
+  if (!chosen.length) throw new Error('Choose at least one profile')
+  const names = boxes.map((box) => box.value.toLowerCase())
+  const elsewhere = before.filter((name) => !names.includes(name.toLowerCase()))
+  if (chosen.length < boxes.length) return [...chosen, ...elsewhere]
+  return elsewhere.length === before.length ? before : []
+}
+
 function chooseProfile(profile) {
   selected.profile = profile.id
   selected.profiles.active = profile.id
@@ -257,8 +301,8 @@ function openProfileDialog(profile) {
   $('profile-dialog-title').textContent = profile ? 'Edit profile' : 'Add profile'
   $('profile-name').value = profile?.name ?? ''
   const none = new Option('None', '')
-  $('profile-prompt').replaceChildren(none, ...prompts.map((prompt) => new Option(prompt.name, prompt.id)))
-  $('profile-prompt').value = prompts.some((prompt) => prompt.id === profile?.promptId) ? profile.promptId : ''
+  $('profile-prompt').replaceChildren(none, ...allPrompts.map((prompt) => new Option(prompt.name, prompt.id)))
+  $('profile-prompt').value = allPrompts.some((prompt) => prompt.id === profile?.promptId) ? profile.promptId : ''
   $('profile-help').hidden = Boolean(profile)
   $('profile-delete').hidden = !profile || !hasProfiles(selected)
   $('profile-error').textContent = ''
@@ -294,7 +338,7 @@ function fillPrompt() {
   const value = $('prompt').value
   if (value.trim() && value !== filled) return
   const { promptId } = currentProfile(selected)
-  filled = prompts.find((prompt) => prompt.id === promptId)?.text ?? ''
+  filled = allPrompts.find((prompt) => prompt.id === promptId)?.text ?? ''
   $('prompt').value = filled
   markUsedPrompt()
 }
@@ -306,13 +350,14 @@ async function loadPrompts() {
   if (!workspace) return
   const found = await call('prompts', workspace.path)
   if (!found || workspace.path !== selected?.path) return
-  prompts = found
+  allPrompts = found
   promptsFor = workspace.path
   showPrompts()
   fillPrompt()
 }
 
 function showPrompts() {
+  prompts = allPrompts.filter(inProfile)
   const buttons = prompts.map((prompt, index) => {
     const button = element('button', 'saved-prompt')
     button.title = prompt.text
@@ -325,10 +370,10 @@ function showPrompts() {
     button.onclick = () => (editingPrompts ? openPromptDialog(prompt) : usePrompt(prompt))
     return button
   })
-  if (!buttons.length) buttons.push(element('p', 'hint', 'Write a prompt below, then save it for next time'))
   $('prompts').replaceChildren(...buttons)
+  $('prompts').hidden = !buttons.length
   $('edit-prompts').hidden = !prompts.length && !editingPrompts
-  $('edit-prompts').textContent = editingPrompts ? 'Done' : 'Edit'
+  $('edit-prompts').textContent = editingPrompts ? 'Done' : 'Edit saved'
   $('edit-prompts').setAttribute('aria-pressed', editingPrompts)
   markUsedPrompt()
 }
@@ -342,7 +387,7 @@ function markUsedPrompt() {
 }
 
 function usePrompt(prompt) {
-  const replaced = $('prompt').value.trim() && !prompts.some((item) => item.text === $('prompt').value)
+  const replaced = $('prompt').value.trim() && !allPrompts.some((item) => item.text === $('prompt').value)
   $('prompt').focus()
   $('prompt').select()
   // Unlike setting the value, this lets Ctrl+Z bring back the earlier text.
@@ -359,12 +404,14 @@ function openPromptDialog(prompt) {
   $('prompt-delete').hidden = !prompt
   $('prompt-first').hidden = !prompt
   $('prompt-error').textContent = ''
+  showProfileChoice('prompt-profiles', prompt)
   showPromptPlace()
   $('prompt-dialog').showModal()
   $('prompt-name').focus()
 }
 
 function showPromptPlace() {
+  $('prompt-profiles').hidden = $('prompt-shared').checked || !hasProfiles(selected)
   $('prompt-place').textContent = $('prompt-shared').checked
     ? 'Saved in the folder that holds your workspaces'
     : `Saved in the .claude folder of ${selected.name}`
@@ -381,12 +428,21 @@ async function changePrompt(channel, details) {
 }
 
 function saveOpenPrompt(first) {
-  return changePrompt('save-prompt', {
+  const shared = $('prompt-shared').checked
+  let profiles
+  try {
+    profiles = shared ? [] : chosenProfiles('prompt-profiles', openPrompt)
+  } catch (error) {
+    $('prompt-error').textContent = error.message
+    return
+  }
+  changePrompt('save-prompt', {
     id: openPrompt?.id,
     name: $('prompt-name').value,
     text: $('prompt-text').value,
-    shared: $('prompt-shared').checked,
-    first
+    shared,
+    first,
+    profiles
   })
 }
 
@@ -397,11 +453,12 @@ async function loadLinks() {
   if (!workspace) return
   const found = await call('links', workspace.path)
   if (!found || workspace.path !== selected?.path) return
-  links = found
+  allLinks = found
   showLinks()
 }
 
 function showLinks() {
+  links = allLinks.filter(inProfile)
   const buttons = links.map((link) => {
     const button = element('button', 'saved-prompt')
     button.title = link.target
@@ -437,6 +494,7 @@ function openLinkDialog(link) {
   $('link-target').value = link?.target ?? ''
   $('link-delete').hidden = !link
   $('link-error').textContent = ''
+  showProfileChoice('link-profiles', link)
   $('link-dialog').showModal()
   $(link ? 'link-name' : 'link-target').focus()
 }
@@ -798,7 +856,6 @@ $('app-choice').onchange = (event) => {
   call('set-app', selected.path, selected.app)
 }
 $('send').onclick = () => launch('background')
-$('hide-workspace').onclick = () => hideWorkspace(selected)
 $('open-files').onclick = () => openFolder('files', selected)
 $('open-shell').onclick = () => openFolder('shell', selected)
 $('edit-profiles').onclick = () => {
@@ -849,7 +906,19 @@ $('edit-links').onclick = () => {
 $('add-link').onclick = () => selected && openLinkDialog(null)
 $('link-form').onsubmit = (event) => {
   event.preventDefault()
-  changeLink('save-link', { id: openLinkItem?.id, name: $('link-name').value, target: $('link-target').value })
+  let profiles
+  try {
+    profiles = chosenProfiles('link-profiles', openLinkItem)
+  } catch (error) {
+    $('link-error').textContent = error.message
+    return
+  }
+  changeLink('save-link', {
+    id: openLinkItem?.id,
+    name: $('link-name').value,
+    target: $('link-target').value,
+    profiles
+  })
 }
 $('link-form').oninput = () => {
   $('link-error').textContent = ''
