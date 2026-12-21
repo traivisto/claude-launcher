@@ -71,6 +71,7 @@ input, textarea { user-select: text; }
 .heading { display: flex; align-items: center; gap: 8px; min-height: 30px; font-weight: 600; }
 .heading > svg { color: var(--accent); }
 .heading > span, .heading > label { flex: 1; }
+.heading > .quiet + .icon-button { margin-left: -4px; }
 .quiet { padding: 4px 8px; border-color: transparent; border-radius: 8px; color: var(--muted); font-weight: 400; }
 #prompts { display: flex; flex-wrap: wrap; gap: 6px; }
 .saved-prompt { display: flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 10px; border-radius: 8px; font-size: 13px; }
@@ -89,12 +90,15 @@ input, textarea { user-select: text; }
 
 dialog { width: 520px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--page); color: var(--text); }
 dialog::backdrop { background: rgb(0 0 0 / 45%); }
-#prompt-form { display: flex; flex-direction: column; gap: 8px; }
-#prompt-form h1 { margin-bottom: 4px; }
-#prompt-name { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
+#prompt-form, #link-form { display: flex; flex-direction: column; gap: 8px; }
+#prompt-form h1, #link-form h1 { margin-bottom: 4px; }
+#prompt-name, #link-name, #link-target { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
 #prompt-text { min-height: 150px; }
-#prompt-error { color: var(--error); font-size: 13px; }
-#prompt-error:empty { display: none; }
+#prompt-error, .form-error { color: var(--error); font-size: 13px; }
+#prompt-error:empty, .form-error:empty { display: none; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; }
+#links { display: flex; flex-wrap: wrap; gap: 6px; }
 .actions { display: flex; gap: 8px; margin-top: 8px; }
 .actions span { flex: 1; }
 

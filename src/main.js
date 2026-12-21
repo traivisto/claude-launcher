@@ -7,6 +7,7 @@ const { scanWorkspaces, suggestFolders } = require('./lib/workspaces')
 const { syncExtraFolders } = require('./lib/claude-settings')
 const { attachmentsDir, newBatchDir, copyAttachments } = require('./lib/attachments')
 const { deletePrompt, listPrompts, savePrompt } = require('./lib/prompts')
+const { deleteLink, findLink, listLinks, resolveLink, saveLink } = require('./lib/links')
 const { listSessions, openInDesktop, sendInBackground, sessionName, stopSession } = require('./lib/sessions')
 const { SessionTracker } = require('./lib/tracker')
 const { DOWNLOAD_PAGE, isNewer, latestVersion } = require('./lib/updates')
@@ -400,6 +401,29 @@ handle('review-trust', async (workspace) => {
 handle('prompts', listPrompts)
 handle('save-prompt', savePrompt)
 handle('delete-prompt', deletePrompt)
+handle('links', listLinks)
+handle('save-link', saveLink)
+handle('delete-link', deleteLink)
+handle('open-link', async (workspace, id) => {
+  // The address comes from the saved file, not from the popup.
+  const { url, file } = resolveLink(workspace, findLink(workspace, id).target)
+  if (file && !fs.existsSync(file)) throw new Error(`${file} no longer exists. Edit the link, then try again.`)
+  if (DRY_RUN) record({ mode: 'link', url, file })
+  else if (url) await shell.openExternal(url)
+  else {
+    const error = await shell.openPath(file)
+    if (error) throw new Error(error)
+  }
+  window.hide()
+})
+handle('pick-link-file', async (workspace) => {
+  const picked = await dialog.showOpenDialog(window, {
+    defaultPath: workspace,
+    properties: ['openFile'],
+    filters: [{ name: 'Web pages', extensions: ['html', 'htm'] }, { name: 'All files', extensions: ['*'] }]
+  })
+  return picked.filePaths[0] ?? null
+})
 handle('folders', foldersFor)
 handle('set-folder', setFolder)
 handle('set-app', (workspace, name) => {

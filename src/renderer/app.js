@@ -11,6 +11,9 @@ let ready = Promise.resolve()
 let prompts = []
 let editingPrompts = false
 let openPrompt = null
+let links = []
+let editingLinks = false
+let openLinkItem = null
 // The session just sent, while the list that opened after sending is showing
 let sentId = null
 
@@ -121,6 +124,9 @@ function select(item) {
     prompts = []
     showPrompts()
     loadPrompts()
+    links = []
+    showLinks()
+    loadLinks()
     renderFolders()
   }
 }
@@ -232,6 +238,71 @@ function saveOpenPrompt(first) {
     shared: $('prompt-shared').checked,
     first
   })
+}
+
+// Links to pages the workspace has, such as a dashboard
+
+async function loadLinks() {
+  const workspace = selected
+  if (!workspace) return
+  const found = await call('links', workspace.path)
+  if (!found || workspace.path !== selected?.path) return
+  links = found
+  showLinks()
+}
+
+function showLinks() {
+  const buttons = links.map((link) => {
+    const button = element('button', 'saved-prompt')
+    button.title = link.target
+    button.append(icon(/^https?:/i.test(link.target) ? 'globe' : 'file'), element('span', '', link.name))
+    if (editingLinks) {
+      button.setAttribute('aria-label', `Edit ${link.name}`)
+      button.append(icon('edit'))
+    }
+    button.onclick = () => (editingLinks ? openLinkDialog(link) : openLink(link))
+    return button
+  })
+  if (!buttons.length) buttons.push(element('p', 'hint', 'Add pages you open often, such as a dashboard'))
+  $('links').replaceChildren(...buttons)
+  $('edit-links').hidden = !links.length && !editingLinks
+  $('edit-links').textContent = editingLinks ? 'Done' : 'Edit'
+  $('edit-links').setAttribute('aria-pressed', editingLinks)
+}
+
+async function openLink(link) {
+  setStatus('Opening…')
+  try {
+    await request('open-link', selected.path, link.id)
+    setStatus('')
+  } catch (error) {
+    setStatus(error.message, true)
+  }
+}
+
+function openLinkDialog(link) {
+  openLinkItem = link
+  $('link-dialog-title').textContent = link ? 'Edit link' : 'Add link'
+  $('link-name').value = link?.name ?? ''
+  $('link-target').value = link?.target ?? ''
+  $('link-delete').hidden = !link
+  $('link-error').textContent = ''
+  $('link-dialog').showModal()
+  $(link ? 'link-name' : 'link-target').focus()
+}
+
+async function changeLink(channel, details) {
+  try {
+    await request(channel, selected.path, details)
+    $('link-dialog').close()
+    await loadLinks()
+    if (!links.length && editingLinks) {
+      editingLinks = false
+      showLinks()
+    }
+  } catch (error) {
+    $('link-error').textContent = error.message
+  }
 }
 
 // Extra folders
@@ -531,6 +602,7 @@ async function refresh() {
   const current = state.workspaces.find((item) => item.path === selected?.path)
   select(current ?? matches()[0])
   loadPrompts()
+  loadLinks()
   renderSessions(state.sessions)
   $('show-sent-list').checked = state.showSent
   renderSettings()
@@ -539,9 +611,9 @@ async function refresh() {
 
 // Events
 
-// True while another view or the prompt dialog covers the launch view.
+// True while another view or a dialog covers the launch view.
 function isCovered() {
-  return $('launch-view').hidden || $('prompt-dialog').open
+  return $('launch-view').hidden || $('prompt-dialog').open || $('link-dialog').open
 }
 
 $('search').oninput = () => {
@@ -581,6 +653,27 @@ $('prompt-first').onclick = () => saveOpenPrompt(true)
 $('prompt-delete').onclick = () => changePrompt('delete-prompt', openPrompt)
 $('prompt-cancel').onclick = () => $('prompt-dialog').close()
 $('prompt-shared').onchange = showPromptPlace
+$('edit-links').onclick = () => {
+  editingLinks = !editingLinks
+  showLinks()
+}
+$('add-link').onclick = () => selected && openLinkDialog(null)
+$('link-form').onsubmit = (event) => {
+  event.preventDefault()
+  changeLink('save-link', { id: openLinkItem?.id, name: $('link-name').value, target: $('link-target').value })
+}
+$('link-form').oninput = () => {
+  $('link-error').textContent = ''
+}
+$('link-pick').onclick = async () => {
+  const file = await call('pick-link-file', selected.path)
+  if (!file) return
+  $('link-target').value = file
+  $('link-error').textContent = ''
+  $('link-name').focus()
+}
+$('link-delete').onclick = () => changeLink('delete-link', openLinkItem)
+$('link-cancel').onclick = () => $('link-dialog').close()
 $('toggle-settings').onclick = () => showView('settings')
 $('back').onclick = () => showView('launch')
 $('close').onclick = () => call('hide')
@@ -607,7 +700,7 @@ $('hotkey').onkeydown = async (event) => {
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.isComposing || $('prompt-dialog').open) return
+  if (event.isComposing || $('prompt-dialog').open || $('link-dialog').open) return
   if (event.key === 'Escape') {
     if ($('launch-view').hidden && !sentId) showView('launch')
     else call('hide')
