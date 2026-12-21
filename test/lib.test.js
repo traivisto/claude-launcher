@@ -181,6 +181,10 @@ test('the PowerShell script passes every argument through unchanged', { skip: pr
   }
 })
 
+test('without arguments the Windows script only enters the workspace', () => {
+  assert.equal(windowsScript({ workspace: "C:\\It's here" }), "Set-Location -LiteralPath 'C:\\It''s here'")
+})
+
 test('the Mac script quotes the workspace and prompt', () => {
   const script = macScript({ workspace: "/Users/x/It's", args: claudeArgs({ prompt: "don't $stop", folders: ['/a b'] }) })
   assert.match(script, /^#!\/bin\/zsh -l\n/)

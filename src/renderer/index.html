@@ -25,6 +25,8 @@
       <symbol id="icon-hidden" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6ZM4 20 20 4"/><circle cx="12" cy="12" r="2.5"/></symbol>
       <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></symbol>
       <symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.5 5.8M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.1-1.1"/></symbol>
+      <symbol id="icon-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+      <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 4 9 5-9 5-9-5ZM3 14l9 5 9-5"/></symbol>
       <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
     </svg>
 
@@ -33,7 +35,7 @@
       <h1 id="view-title" hidden></h1>
       <div id="search-field" class="field">
         <svg aria-hidden="true"><use href="#icon-search"/></svg>
-        <input id="search" type="text" aria-label="Find a workspace" placeholder="Find a workspace" spellcheck="false">
+        <input id="search" type="text" aria-label="Find a workspace or profile" placeholder="Find a workspace or profile" spellcheck="false">
       </div>
       <button id="update" class="update" hidden>Update</button>
       <button id="show-sent" class="icon-button" aria-label="Sent to Claude" title="Sent to Claude"><svg aria-hidden="true"><use href="#icon-activity"/></svg><span id="sent-count" hidden></span></button>
@@ -49,7 +51,18 @@
             <label><input type="radio" name="app" value="code" checked><span>Code</span></label>
             <label><input type="radio" name="app" value="cowork"><span>Cowork</span></label>
           </div>
+          <span></span>
+          <button id="open-files" class="icon-button"><svg aria-hidden="true"><use href="#icon-folder"/></svg></button>
+          <button id="open-shell" class="icon-button"><svg aria-hidden="true"><use href="#icon-terminal"/></svg></button>
           <button id="hide-workspace" class="quiet">Hide workspace</button>
+        </div>
+        <div id="profile-group" class="group" hidden>
+          <div class="heading">
+            <svg aria-hidden="true"><use href="#icon-layers"/></svg><span>Profile</span>
+            <button id="edit-profiles" class="quiet" aria-pressed="false">Edit</button>
+            <button id="add-profile" class="icon-button" aria-label="Add profile" title="Add profile"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
+          </div>
+          <div id="profiles"></div>
         </div>
         <div class="group">
           <div class="heading">
@@ -83,6 +96,7 @@
         <div class="group">
           <div class="heading">
             <svg aria-hidden="true"><use href="#icon-folder"/></svg><span>Extra folders</span>
+            <button id="first-profile" class="quiet" title="Use this workspace with different folders">Add profile</button>
             <button id="add-folder" class="icon-button" aria-label="Add folder" title="Add folder"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
           </div>
           <p id="remembered" class="small"></p>
@@ -159,6 +173,23 @@
           <button id="prompt-first" type="button">Move first</button>
           <span></span>
           <button id="prompt-cancel" type="button">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="profile-dialog" aria-labelledby="profile-dialog-title">
+      <form id="profile-form" method="dialog">
+        <h1 id="profile-dialog-title"></h1>
+        <label for="profile-name">Name</label>
+        <input id="profile-name" type="text" placeholder="Analysis">
+        <label for="profile-prompt">Prompt to fill in</label>
+        <select id="profile-prompt"></select>
+        <p id="profile-help" class="small">Starts with the folders ticked now. Choose others after saving.</p>
+        <p id="profile-error" class="form-error" role="alert"></p>
+        <div class="actions">
+          <button id="profile-delete" type="button">Delete</button>
+          <span></span>
+          <button id="profile-cancel" type="button">Cancel</button>
           <button type="submit" class="primary">Save</button>
         </div>
       </form>

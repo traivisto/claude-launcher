@@ -69,9 +69,12 @@ function psNativeArg(text) {
   return psQuote(escaped)
 }
 
+// Without arguments, only opens the shell in the workspace.
 function windowsScript({ workspace, args, command = 'claude' }) {
+  const enter = `Set-Location -LiteralPath ${psQuote(workspace)}`
+  if (!args) return enter
   return [
-    `Set-Location -LiteralPath ${psQuote(workspace)}`,
+    enter,
     `$launchArgs = @(${args.map(psNativeArg).join(', ')})`,
     `& ${psQuote(command)} @launchArgs`
   ].join('\n')
@@ -102,9 +105,11 @@ function start(file, args, options) {
   })
 }
 
-// Opens a terminal in the workspace and runs claude there with the arguments.
+// Opens a terminal in the workspace and runs claude there with the arguments,
+// or nothing if there are none.
 async function launchTerminal({ workspace, args, home, command }) {
   if (process.platform === 'darwin') {
+    if (!args) return start('open', ['-a', 'Terminal', workspace])
     const file = path.join(home, `launch-${Date.now()}.command`)
     fs.writeFileSync(file, macScript({ workspace, args }), { mode: 0o700 })
     return start('open', ['-a', 'Terminal', file])
