@@ -24,6 +24,7 @@
       <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.5 5 11.5 0 17M12 3.5c-5 5.5-5 11.5 0 17"/></symbol>
       <symbol id="icon-hidden" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6ZM4 20 20 4"/><circle cx="12" cy="12" r="2.5"/></symbol>
       <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></symbol>
+      <symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.5 5.8M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.1-1.1"/></symbol>
       <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
     </svg>
 
@@ -49,6 +50,14 @@
             <label><input type="radio" name="app" value="cowork"><span>Cowork</span></label>
           </div>
           <button id="hide-workspace" class="quiet">Hide workspace</button>
+        </div>
+        <div class="group">
+          <div class="heading">
+            <svg aria-hidden="true"><use href="#icon-link"/></svg><span>Links</span>
+            <button id="edit-links" class="quiet" aria-pressed="false">Edit</button>
+            <button id="add-link" class="icon-button" aria-label="Add link" title="Add link"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
+          </div>
+          <div id="links"></div>
         </div>
         <div class="group">
           <div class="heading">
@@ -150,6 +159,26 @@
           <button id="prompt-first" type="button">Move first</button>
           <span></span>
           <button id="prompt-cancel" type="button">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="link-dialog" aria-labelledby="link-dialog-title">
+      <form id="link-form" method="dialog">
+        <h1 id="link-dialog-title"></h1>
+        <label for="link-name">Name</label>
+        <input id="link-name" type="text" placeholder="Dashboard">
+        <label for="link-target">Address or file</label>
+        <div class="row">
+          <input id="link-target" type="text" placeholder="https://… or dashboard/index.html" spellcheck="false">
+          <button id="link-pick" type="button">Choose file</button>
+        </div>
+        <p class="small">A file inside the workspace is saved relative to it, so the link works on other computers too.</p>
+        <p id="link-error" class="form-error" role="alert"></p>
+        <div class="actions">
+          <button id="link-delete" type="button">Delete</button>
+          <span></span>
+          <button id="link-cancel" type="button">Cancel</button>
           <button type="submit" class="primary">Save</button>
         </div>
       </form>

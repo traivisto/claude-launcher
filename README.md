@@ -60,6 +60,7 @@ To have the popup close after sending instead, untick **Show this list after sen
 - Extra folders are suggested from the workspace's `CLAUDE.md` and from files its recent sessions used. Ticks are remembered per workspace.
 - Sending in the background or opening in the desktop app writes the ticked folders to `permissions.additionalDirectories` in the workspace's `.claude/settings.local.json`. Only entries the launcher added are ever removed. Terminal launches use `--add-dir` instead.
 - Saved prompts are in the workspace's `.claude/launcher-prompts.json`. Those shown in every workspace are in `launcher-prompts.json` in the folder that holds the workspaces. Both follow the projects if the folders sync. In a git project, the prompts can end up in the repo.
+- Links are in the workspace's `.claude/launcher-links.json`. A file inside the workspace is saved relative to it, so the link works wherever the workspace syncs to. A web address opens in the default browser and a file in the app that opens it.
 - Attached files are copied to `~/.claude-launcher/attachments/<workspace>/`, and the prompt lists their paths. Copies are never deleted automatically.
 - Prompts too long to pass directly are saved to a file there, and Claude is asked to read it.
 - The launcher asks GitHub for the latest version number when it starts, and after that at most once a day when you open the popup.

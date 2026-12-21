@@ -16,6 +16,8 @@ Built, but not yet confirmed in real use.
 
 ## New features
 
+- [ ] **Fewer questions about extra folders in the desktop app.** On a Mac, opening a workspace with extra folders first shows "Another app attached <folder>" with a Continue button, and later "Allow Claude to use this folder". Find out whether either can be avoided, for example with `permissions.allow` rules next to `additionalDirectories`, or by passing the folders another way. The first is likely the app's own safety check.
+- [ ] **Configurations within a workspace.** The same workspace is used in different ways, each with its own extra folders. A named set of folders, and perhaps an app, prompt and launch options, chosen at launch. Would also cover extra folders in a saved prompt and folders for every workspace.
 - [ ] **Pin workspaces.** Keep favourites at the top.
 - [ ] **Extra folders in a saved prompt.** Choosing the prompt would also tick the folders it needs. Paths differ between computers.
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
@@ -44,6 +46,7 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Links for each workspace, such as a dashboard: a web address or a file, which opens from the popup. Files inside the workspace are saved relative to it.
 - [x] Sending in the background opens the list of sent sessions instead of closing the popup. This can be turned off in the list.
 - [x] Less memory on Windows, a smaller Windows download, and fewer checks on sessions that wait for an answer.
 - [x] Session history is read again only when it has changed.
