@@ -4,8 +4,13 @@ const path = require('node:path')
 const DEFAULTS = {
   roots: [],
   hotkey: 'Alt+Shift+Space',
-  // workspace path -> [{ path, on }]
+  // workspace path -> [{ path }]. Until the workspace has an entry in
+  // `profiles`, also `on` for the ticked ones, as in version 0.7 and earlier.
   extras: {},
+  // workspace path -> { active, list: [{ id, name, folders, promptId }] }
+  profiles: {},
+  // workspace path -> removed folders, which are no longer suggested
+  dismissed: {},
   // workspace path -> folders this app wrote to the workspace's Claude settings
   managed: {},
   // workspace path -> time of the last launch from here

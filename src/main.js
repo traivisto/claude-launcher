@@ -8,6 +8,16 @@ const { syncExtraFolders } = require('./lib/claude-settings')
 const { attachmentsDir, newBatchDir, copyAttachments } = require('./lib/attachments')
 const { deletePrompt, listPrompts, savePrompt } = require('./lib/prompts')
 const { deleteLink, findLink, listLinks, resolveLink, saveLink } = require('./lib/links')
+const {
+  deleteProfile,
+  findProfile,
+  listFolders,
+  profilesOf,
+  removeFolder,
+  saveProfile,
+  selectProfile,
+  setFolder
+} = require('./lib/profiles')
 const { listSessions, openInDesktop, sendInBackground, sessionName, stopSession } = require('./lib/sessions')
 const { SessionTracker } = require('./lib/tracker')
 const { DOWNLOAD_PAGE, isNewer, latestVersion } = require('./lib/updates')
@@ -20,6 +30,8 @@ const CONFIG_FILE = path.join(HOME, 'config.json')
 const PROJECTS_DIR = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects')
 const ASSETS = path.join(__dirname, '..', 'assets')
 const DAY = 24 * 60 * 60 * 1000
+const WIDTH = 800
+const HEIGHT = 790
 
 fs.mkdirSync(HOME, { recursive: true })
 app.setPath('userData', path.join(HOME, 'electron'))
@@ -60,8 +72,8 @@ function isDirectory(dir) {
 
 function createWindow() {
   window = new BrowserWindow({
-    width: 800,
-    height: 650,
+    width: WIDTH,
+    height: HEIGHT,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e23' : '#ffffff',
     show: false,
     frame: false,
@@ -87,11 +99,14 @@ function createWindow() {
 function showWindow(view = 'launch', error = '') {
   if (!window.isVisible()) {
     const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    const [width, height] = window.getSize()
-    window.setPosition(
-      Math.round(workArea.x + (workArea.width - width) / 2),
-      Math.round(workArea.y + (workArea.height - height) / 3)
-    )
+    // A small or heavily scaled screen may not have room for the full height.
+    const height = Math.min(HEIGHT, workArea.height)
+    window.setBounds({
+      x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
+      y: Math.round(workArea.y + (workArea.height - height) / 3),
+      width: WIDTH,
+      height
+    })
   }
   window.show()
   window.focus()
@@ -220,21 +235,40 @@ async function openTerminal(options) {
 
 // Folders and attachments
 
-async function foldersFor(workspace) {
-  const saved = config.extras[workspace] ?? []
+async function foldersFor(workspace, profile) {
   const suggested = await suggestFolders({ workspace, workspaces, projectsDir: PROJECTS_DIR })
-  const extra = suggested
-    .filter((dir) => !saved.some((folder) => folder.path === dir))
-    .map((dir) => ({ path: dir, on: false }))
-  return [...saved, ...extra].map((folder) => ({ ...folder, name: path.basename(folder.path) }))
+  return listFolders(config, workspace, profile, suggested).map((folder) => ({ ...folder, name: path.basename(folder.path) }))
 }
 
-function setFolder(workspace, dir, on) {
-  const saved = (config.extras[workspace] ??= [])
-  const folder = saved.find((item) => item.path === dir)
-  if (folder) folder.on = on
-  else saved.push({ path: dir, on })
-  save()
+async function openPath(target) {
+  const error = await shell.openPath(target)
+  if (error) throw new Error(error)
+}
+
+async function openFolder(workspace, where) {
+  if (!isDirectory(workspace)) throw new Error('That workspace no longer exists. Choose another.')
+  if (DRY_RUN) record({ mode: where, workspace })
+  else if (where === 'files') await openPath(workspace)
+  else await launchTerminal({ workspace, home: HOME })
+  window.hide()
+}
+
+// Shows the menu of a workspace in the list and gives the chosen action.
+function workspaceMenu() {
+  const isMac = process.platform === 'darwin'
+  return new Promise((resolve) => {
+    const item = (label, action) => ({ label, click: () => resolve(action) })
+    Menu.buildFromTemplate([
+      item(isMac ? 'Open in Finder' : 'Open in File Explorer', 'files'),
+      item(isMac ? 'Open in Terminal' : 'Open in PowerShell', 'shell'),
+      { type: 'separator' },
+      item('Hide workspace', 'hide')
+    ]).popup({
+      window,
+      // The menu may close just before the click arrives.
+      callback: () => setTimeout(() => resolve(null), 200)
+    })
+  })
 }
 
 // Sorts dropped or picked paths into attachments and extra folders.
@@ -255,9 +289,11 @@ function addAttachment(item) {
 
 // Launching
 
-async function launch({ workspace, prompt, attachmentIds, mode }) {
+async function launch({ workspace, profile, prompt, attachmentIds, mode }) {
   if (!isDirectory(workspace)) throw new Error('That workspace no longer exists. Choose another.')
-  const folders = (config.extras[workspace] ?? []).filter((folder) => folder.on).map((folder) => folder.path)
+  // The profile may have been found by searching, which alone doesn't select it.
+  selectProfile(config, workspace, profile)
+  const folders = [...findProfile(config, workspace, profile).folders]
   const missing = folders.find((dir) => !isDirectory(dir))
   if (missing) throw new Error(`${missing} no longer exists. Untick it, then try again.`)
 
@@ -364,7 +400,7 @@ handle('state', async () => {
   const scan = await scanWorkspaces({ roots: config.roots, projectsDir: PROJECTS_DIR, lastUsed: config.lastUsed })
   workspaces = scan.workspaces
     .filter((item) => !config.hidden.includes(item.path))
-    .map((item) => ({ ...item, app: config.apps[item.path] ?? 'code' }))
+    .map((item) => ({ ...item, app: config.apps[item.path] ?? 'code', profiles: profilesOf(config, item.path) }))
   return {
     workspaces,
     unreadable: scan.unreadable,
@@ -410,10 +446,7 @@ handle('open-link', async (workspace, id) => {
   if (file && !fs.existsSync(file)) throw new Error(`${file} no longer exists. Edit the link, then try again.`)
   if (DRY_RUN) record({ mode: 'link', url, file })
   else if (url) await shell.openExternal(url)
-  else {
-    const error = await shell.openPath(file)
-    if (error) throw new Error(error)
-  }
+  else await openPath(file)
   window.hide()
 })
 handle('pick-link-file', async (workspace) => {
@@ -425,7 +458,29 @@ handle('pick-link-file', async (workspace) => {
   return picked.filePaths[0] ?? null
 })
 handle('folders', foldersFor)
-handle('set-folder', setFolder)
+handle('set-folder', (workspace, profile, dir, on) => {
+  setFolder(config, workspace, profile, dir, on)
+  save()
+})
+handle('remove-folder', (workspace, profile, dir) => {
+  const others = removeFolder(config, workspace, profile, dir)
+  save()
+  return others
+})
+handle('select-profile', (workspace, id) => {
+  selectProfile(config, workspace, id)
+  save()
+})
+handle('save-profile', (workspace, details) => {
+  saveProfile(config, workspace, details)
+  save()
+})
+handle('delete-profile', (workspace, id) => {
+  deleteProfile(config, workspace, id)
+  save()
+})
+handle('open-folder', openFolder)
+handle('workspace-menu', workspaceMenu)
 handle('set-app', (workspace, name) => {
   if (name === 'cowork') config.apps[workspace] = name
   else delete config.apps[workspace]
@@ -441,9 +496,10 @@ handle('open-download-page', async () => {
   else await shell.openExternal(DOWNLOAD_PAGE)
   window.hide()
 })
-handle('pick-folder', async (workspace) => {
+handle('pick-folder', async (workspace, profile) => {
   const picked = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'multiSelections'] })
-  for (const dir of picked.filePaths) setFolder(workspace, dir, true)
+  for (const dir of picked.filePaths) setFolder(config, workspace, profile, dir, true)
+  save()
 })
 handle('pick-files', async () => {
   const picked = await dialog.showOpenDialog(window, { properties: ['openFile', 'multiSelections'] })
@@ -478,8 +534,7 @@ handle('set-open-at-login', (openAtLogin) => {
 handle('open-attachments', async () => {
   const dir = path.join(HOME, 'attachments')
   fs.mkdirSync(dir, { recursive: true })
-  const error = await shell.openPath(dir)
-  if (error) throw new Error(error)
+  await openPath(dir)
 })
 
 if (!app.requestSingleInstanceLock()) {

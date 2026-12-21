@@ -24,7 +24,7 @@ Press `Alt+Shift+Space` (change it in Settings), then:
 
 | Key | Action |
 |---|---|
-| Type, `↑` `↓` | Find and choose a workspace |
+| Type, `↑` `↓` | Find and choose a workspace, or one of its profiles |
 | `Tab` | Go to the prompt |
 | `Ctrl+1` to `Ctrl+9` (`⌘` on a Mac) | Use a saved prompt |
 | `Enter` | Open in the desktop app with the prompt filled in. Check it there, then press Enter to send |
@@ -36,6 +36,16 @@ Press `Alt+Shift+Space` (change it in Settings), then:
 Drop files anywhere in the popup to attach them, or paste them. Dropped folders become extra folders.
 
 To leave a folder out of the list, choose it and press **Hide workspace**. Settings lists the hidden ones and can bring them back. The folder itself isn't touched.
+
+The buttons next to **Hide workspace** open the workspace's folder in File Explorer or PowerShell (Finder or Terminal on a Mac). Right-click a workspace in the list for the same choices.
+
+## Profiles
+
+Use profiles when the same workspace needs different extra folders at different times. Press **Add profile** next to **Extra folders** and name it. It starts with the folders ticked now, and ticks you change afterwards belong to the chosen profile. A profile can also fill in one of your saved prompts, but never replaces text you have written.
+
+The profile last used is remembered for each workspace. To go straight to another, type parts of both names: `rep ana` finds the profile Analysis in the workspace Reporting.
+
+The ✕ next to an extra folder removes it from every profile of the workspace. It isn't suggested again, but you can add it back.
 
 ## Code or Cowork
 
@@ -57,7 +67,7 @@ To have the popup close after sending instead, untick **Show this list after sen
 ## How it works
 
 - Every folder directly inside the folders chosen in Settings is a workspace. Those with a `.claude` folder, a `CLAUDE.md` or Claude Code history come first, most recent at the top.
-- Extra folders are suggested from the workspace's `CLAUDE.md` and from files its recent sessions used. Ticks are remembered per workspace.
+- Extra folders are suggested from the workspace's `CLAUDE.md` and from files its recent sessions used. Ticks are remembered for each profile of a workspace.
 - Sending in the background or opening in the desktop app writes the ticked folders to `permissions.additionalDirectories` in the workspace's `.claude/settings.local.json`. Only entries the launcher added are ever removed. Terminal launches use `--add-dir` instead.
 - Saved prompts are in the workspace's `.claude/launcher-prompts.json`. Those shown in every workspace are in `launcher-prompts.json` in the folder that holds the workspaces. Both follow the projects if the folders sync. In a git project, the prompts can end up in the repo.
 - Links are in the workspace's `.claude/launcher-links.json`. A file inside the workspace is saved relative to it, so the link works wherever the workspace syncs to. A web address opens in the default browser and a file in the app that opens it.

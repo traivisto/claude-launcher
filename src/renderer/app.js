@@ -14,6 +14,16 @@ let openPrompt = null
 let links = []
 let editingLinks = false
 let openLinkItem = null
+// The workspace that `prompts` belong to, once they have been read
+let promptsFor = null
+let promptsReady = Promise.resolve()
+let editingProfiles = false
+let openProfile = null
+// The workspace and profile whose folders are showing
+let shownKey = null
+// The prompt that came from a profile, and the workspace and profile it was filled in for
+let filled = ''
+let filledKey = null
 // The session just sent, while the list that opened after sending is showing
 let sentId = null
 
@@ -67,9 +77,37 @@ function removeButton(label, onClick) {
 
 // Workspaces
 
-function matches() {
+function currentProfile(item) {
+  return item.profiles.list.find((profile) => profile.id === item.profile)
+}
+
+function hasProfiles(item) {
+  return item.profiles.list.length > 1
+}
+
+// The profile that the search finds in a workspace, the one last used first.
+function findProfile(item, words) {
+  const { active, list } = item.profiles
+  const last = list.find((profile) => profile.id === active) ?? list[0]
+  const found = (text) => words.every((word) => text.toLowerCase().includes(word))
+  if (found(item.name)) return last
+  if (!hasProfiles(item)) return undefined
+  return [last, ...list].find((profile) => found(`${item.name} ${profile.name}`))
+}
+
+// Finds workspaces by their own name and those of their profiles, and chooses
+// the profile found in each.
+function search() {
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean)
-  return state.workspaces.filter((item) => words.every((word) => item.name.toLowerCase().includes(word)))
+  for (const item of state.workspaces) {
+    const profile = findProfile(item, words)
+    item.found = Boolean(profile)
+    item.profile = (profile ?? findProfile(item, [])).id
+  }
+}
+
+function matches() {
+  return state.workspaces.filter((item) => item.found)
 }
 
 const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
@@ -90,14 +128,21 @@ function renderWorkspaces() {
     const row = element('div', item.isClaude ? 'workspace' : 'workspace other')
     const tile = element('span', 'tile', [...item.name][0].toUpperCase())
     tile.setAttribute('aria-hidden', 'true')
+    const details = hasProfiles(item) ? `${currentProfile(item).name} · ${lastUsedText(item)}` : lastUsedText(item)
     const text = element('span', 'workspace-text')
-    text.append(element('span', 'workspace-name', item.name), element('span', 'small', lastUsedText(item)))
+    text.append(element('span', 'workspace-name', item.name), element('span', 'small workspace-details', details))
     row.append(tile, text)
     row.setAttribute('role', 'option')
     row.setAttribute('aria-selected', item.path === selected?.path)
     row.title = item.path
     row.onclick = () => select(item)
     row.ondblclick = () => launch('desktop')
+    row.oncontextmenu = async () => {
+      select(item)
+      const action = await call('workspace-menu')
+      if (action === 'hide') hideWorkspace(item)
+      else if (action) openFolder(action, item)
+    }
     return row
   })
   if (!rows.length) {
@@ -115,19 +160,27 @@ function renderWorkspaces() {
 function select(item) {
   const changed = item?.path !== selected?.path
   selected = item ?? null
-  $('remembered').textContent = selected ? `Remembered for ${selected.name}` : ''
   renderWorkspaces()
   showActions()
   if (changed) {
-    $('folders').replaceChildren()
     setStatus('')
+    clearFilled()
+    editingProfiles = false
     prompts = []
+    promptsFor = null
     showPrompts()
-    loadPrompts()
+    promptsReady = loadPrompts()
     links = []
     showLinks()
     loadLinks()
+  }
+  showProfiles()
+  const key = selected && `${selected.path}\n${selected.profile}`
+  if (changed || key !== shownKey) {
+    shownKey = key
+    $('folders').replaceChildren()
     renderFolders()
+    fillPrompt()
   }
 }
 
@@ -138,9 +191,9 @@ function move(step) {
   select(visible[Math.min(Math.max(index + step, 0), visible.length - 1)])
 }
 
-async function hideWorkspace() {
-  if (!selected) return
-  const { name, path } = selected
+async function hideWorkspace(item) {
+  if (!item) return
+  const { name, path } = item
   try {
     await request('set-hidden', path, true)
     await refresh()
@@ -151,6 +204,101 @@ async function hideWorkspace() {
   }
 }
 
+// Opens the workspace's folder in the file manager ("files") or a "shell".
+async function openFolder(where, item) {
+  if (!item) return
+  setStatus('Opening…')
+  try {
+    await request('open-folder', item.path, where)
+    setStatus('')
+  } catch (error) {
+    setStatus(error.message, true)
+  }
+}
+
+// Profiles
+
+function showProfiles() {
+  // A single profile shows only if it fills in a prompt, so that this can be changed.
+  const visible = Boolean(selected) && (hasProfiles(selected) || Boolean(currentProfile(selected).promptId))
+  $('profile-group').hidden = !visible
+  $('first-profile').hidden = !selected || visible
+  $('remembered').textContent = !selected
+    ? ''
+    : `Remembered for ${selected.name}${visible ? ` · ${currentProfile(selected).name}` : ''}`
+  if (!visible) return
+  const buttons = selected.profiles.list.map((profile) => {
+    const current = profile.id === selected.profile
+    const button = element('button', current && !editingProfiles ? 'saved-prompt used' : 'saved-prompt')
+    button.append(element('span', '', profile.name))
+    if (editingProfiles) {
+      button.setAttribute('aria-label', `Edit ${profile.name}`)
+      button.append(icon('edit'))
+    } else button.setAttribute('aria-pressed', current)
+    button.onclick = () => (editingProfiles ? openProfileDialog(profile) : chooseProfile(profile))
+    return button
+  })
+  $('profiles').replaceChildren(...buttons)
+  $('edit-profiles').textContent = editingProfiles ? 'Done' : 'Edit'
+  $('edit-profiles').setAttribute('aria-pressed', editingProfiles)
+}
+
+function chooseProfile(profile) {
+  selected.profile = profile.id
+  selected.profiles.active = profile.id
+  setStatus('')
+  call('select-profile', selected.path, profile.id)
+  select(selected)
+  $('profiles').querySelector('[aria-pressed=true]')?.focus()
+}
+
+function openProfileDialog(profile) {
+  openProfile = profile
+  $('profile-dialog-title').textContent = profile ? 'Edit profile' : 'Add profile'
+  $('profile-name').value = profile?.name ?? ''
+  const none = new Option('None', '')
+  $('profile-prompt').replaceChildren(none, ...prompts.map((prompt) => new Option(prompt.name, prompt.id)))
+  $('profile-prompt').value = prompts.some((prompt) => prompt.id === profile?.promptId) ? profile.promptId : ''
+  $('profile-help').hidden = Boolean(profile)
+  $('profile-delete').hidden = !profile || !hasProfiles(selected)
+  $('profile-error').textContent = ''
+  $('profile-dialog').showModal()
+  $('profile-name').focus()
+}
+
+async function changeProfile(channel, details) {
+  try {
+    await request(channel, selected.path, details)
+    $('profile-dialog').close()
+    if (!openProfile || channel === 'delete-profile') editingProfiles = false
+    // A search could otherwise choose another profile than the new one.
+    if (!openProfile) $('search').value = ''
+    filledKey = null
+    await refresh()
+  } catch (error) {
+    $('profile-error').textContent = error.message
+  }
+}
+
+function clearFilled() {
+  if (filled && $('prompt').value === filled) $('prompt').value = ''
+  filled = ''
+  filledKey = null
+}
+
+// Fills in the profile's prompt, unless the user has written something. Runs
+// once for each choice, so a prompt the user has cleared stays that way.
+function fillPrompt() {
+  if (!selected || promptsFor !== selected.path || filledKey === shownKey) return
+  filledKey = shownKey
+  const value = $('prompt').value
+  if (value.trim() && value !== filled) return
+  const { promptId } = currentProfile(selected)
+  filled = prompts.find((prompt) => prompt.id === promptId)?.text ?? ''
+  $('prompt').value = filled
+  markUsedPrompt()
+}
+
 // Saved prompts
 
 async function loadPrompts() {
@@ -159,7 +307,9 @@ async function loadPrompts() {
   const found = await call('prompts', workspace.path)
   if (!found || workspace.path !== selected?.path) return
   prompts = found
+  promptsFor = workspace.path
   showPrompts()
+  fillPrompt()
 }
 
 function showPrompts() {
@@ -308,22 +458,31 @@ async function changeLink(channel, details) {
 // Extra folders
 
 async function renderFolders() {
-  const workspace = selected
-  if (!workspace) return
-  const folders = await call('folders', workspace.path)
-  if (!folders || workspace.path !== selected?.path) return
+  if (!selected) return
+  const { path, profile } = selected
+  const folders = await call('folders', path, profile)
+  if (!folders || path !== selected?.path || profile !== selected.profile) return
   const rows = folders.map((folder) => {
-    const row = element('label', 'check')
-    row.title = folder.path
+    const row = element('div', 'folder')
+    const label = element('label', 'check')
+    label.title = folder.path
     const box = element('input')
     box.type = 'checkbox'
     box.checked = folder.on
-    box.onchange = () => call('set-folder', workspace.path, folder.path, box.checked)
-    row.append(box, element('span', '', folder.name))
+    box.onchange = () => call('set-folder', path, profile, folder.path, box.checked)
+    label.append(box, element('span', '', folder.name))
+    row.append(label, removeButton(`Remove ${folder.name} from this list`, () => removeFolder(folder)))
     return row
   })
   if (!rows.length) rows.push(element('p', 'hint', 'Add or drop folders Claude should also be able to use'))
   $('folders').replaceChildren(...rows)
+}
+
+async function removeFolder({ name, path }) {
+  const others = await call('remove-folder', selected.path, selected.profile, path)
+  if (!others) return
+  setStatus(others.length ? `Removed ${name}, also from ${others.join(', ')}` : `Removed ${name}`)
+  await renderFolders()
 }
 
 // Attachments
@@ -352,7 +511,7 @@ async function addResult(result) {
   attached.push(...result.files)
   renderAttachments()
   if (result.folders.length && selected) {
-    for (const folder of result.folders) await call('set-folder', selected.path, folder, true)
+    for (const folder of result.folders) await call('set-folder', selected.path, selected.profile, folder, true)
     await renderFolders()
   }
 }
@@ -402,6 +561,8 @@ async function launch(mode) {
   if (launching) return
   launching = true
   await ready
+  // The profile's prompt may still be on its way.
+  await promptsReady
   if (!selected) {
     launching = false
     return setStatus('Choose a workspace first', true)
@@ -411,11 +572,13 @@ async function launch(mode) {
   try {
     const id = await request('launch', {
       workspace: selected.path,
+      profile: selected.profile,
       prompt: $('prompt').value,
       attachmentIds: attached.map((item) => item.id),
       mode
     })
     $('prompt').value = ''
+    clearFilled()
     markUsedPrompt()
     $('search').value = ''
     attached = []
@@ -599,9 +762,10 @@ async function refresh() {
   const next = await call('state')
   if (!next) return
   state = next
+  search()
   const current = state.workspaces.find((item) => item.path === selected?.path)
   select(current ?? matches()[0])
-  loadPrompts()
+  promptsReady = loadPrompts()
   loadLinks()
   renderSessions(state.sessions)
   $('show-sent-list').checked = state.showSent
@@ -613,13 +777,17 @@ async function refresh() {
 
 // True while another view or a dialog covers the launch view.
 function isCovered() {
-  return $('launch-view').hidden || $('prompt-dialog').open || $('link-dialog').open
+  return $('launch-view').hidden || dialogOpen()
+}
+
+function dialogOpen() {
+  return Boolean(document.querySelector('dialog[open]'))
 }
 
 $('search').oninput = () => {
+  search()
   const visible = matches()
-  if (visible.some((item) => item.path === selected?.path)) renderWorkspaces()
-  else select(visible[0])
+  select(visible.find((item) => item.path === selected?.path) ?? visible[0])
 }
 $('terminal').onclick = () => launch('terminal')
 $('desktop').onclick = () => launch('desktop')
@@ -630,7 +798,28 @@ $('app-choice').onchange = (event) => {
   call('set-app', selected.path, selected.app)
 }
 $('send').onclick = () => launch('background')
-$('hide-workspace').onclick = hideWorkspace
+$('hide-workspace').onclick = () => hideWorkspace(selected)
+$('open-files').onclick = () => openFolder('files', selected)
+$('open-shell').onclick = () => openFolder('shell', selected)
+$('edit-profiles').onclick = () => {
+  editingProfiles = !editingProfiles
+  showProfiles()
+}
+for (const id of ['add-profile', 'first-profile']) $(id).onclick = () => selected && openProfileDialog(null)
+$('profile-form').onsubmit = (event) => {
+  event.preventDefault()
+  changeProfile('save-profile', {
+    id: openProfile?.id,
+    name: $('profile-name').value,
+    promptId: $('profile-prompt').value,
+    from: selected.profile
+  })
+}
+$('profile-form').oninput = () => {
+  $('profile-error').textContent = ''
+}
+$('profile-delete').onclick = () => changeProfile('delete-profile', openProfile.id)
+$('profile-cancel').onclick = () => $('profile-dialog').close()
 for (const id of ['update', 'get-update']) $(id).onclick = () => call('open-download-page')
 $('review-trust').onclick = () => selected && call('review-trust', selected.path)
 $('show-sent').onclick = () => showView('sent')
@@ -680,7 +869,7 @@ $('close').onclick = () => call('hide')
 $('add-files').onclick = async () => addResult(await call('pick-files'))
 $('add-folder').onclick = async () => {
   if (!selected) return
-  await call('pick-folder', selected.path)
+  await call('pick-folder', selected.path, selected.profile)
   await renderFolders()
 }
 $('add-root').onclick = async () => {
@@ -700,7 +889,7 @@ $('hotkey').onkeydown = async (event) => {
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.isComposing || $('prompt-dialog').open || $('link-dialog').open) return
+  if (event.isComposing || dialogOpen()) return
   if (event.key === 'Escape') {
     if ($('launch-view').hidden && !sentId) showView('launch')
     else call('hide')
@@ -762,8 +951,12 @@ api.onUpdate((update) => {
   showUpdate(update)
 })
 api.onShown(async (view, error) => {
-  const hasDraft = $('prompt').value || $('search').value || attached.length
-  if (!hasDraft) selected = null
+  // A prompt that came from a profile is not a draft.
+  const ownPrompt = $('prompt').value && $('prompt').value !== filled
+  if (!ownPrompt && !$('search').value && !attached.length) {
+    clearFilled()
+    selected = null
+  }
   // Don't leave the list from the last send showing while the workspaces are read.
   showView('launch')
   ready = refresh()
@@ -773,5 +966,12 @@ api.onShown(async (view, error) => {
 })
 
 $('terminal').title = `Send in a terminal (${isMac ? '⇧⌘ Return' : 'Ctrl+Shift+Enter'})`
+for (const [id, label] of [
+  ['open-files', isMac ? 'Open in Finder' : 'Open in File Explorer'],
+  ['open-shell', isMac ? 'Open in Terminal' : 'Open in PowerShell']
+]) {
+  $(id).title = label
+  $(id).setAttribute('aria-label', label)
+}
 showActions()
 renderAttachments()
