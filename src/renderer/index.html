@@ -19,7 +19,6 @@
       <symbol id="icon-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5"/></symbol>
       <symbol id="icon-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 3 3 4-4 5 5"/></symbol>
       <symbol id="icon-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></symbol>
-      <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z"/></symbol>
       <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19Z"/></symbol>
       <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.5 5 11.5 0 17M12 3.5c-5 5.5-5 11.5 0 17"/></symbol>
       <symbol id="icon-hidden" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6ZM4 20 20 4"/><circle cx="12" cy="12" r="2.5"/></symbol>
@@ -52,9 +51,7 @@
             <label><input type="radio" name="app" value="cowork"><span>Cowork</span></label>
           </div>
           <span></span>
-          <button id="open-files" class="icon-button"><svg aria-hidden="true"><use href="#icon-folder"/></svg></button>
-          <button id="open-shell" class="icon-button"><svg aria-hidden="true"><use href="#icon-terminal"/></svg></button>
-          <button id="hide-workspace" class="quiet">Hide workspace</button>
+          <button id="first-profile" class="quiet" title="Use this workspace with other folders, prompts and links">Add profile</button>
         </div>
         <div id="profile-group" class="group" hidden>
           <div class="heading">
@@ -66,25 +63,12 @@
         </div>
         <div class="group">
           <div class="heading">
-            <svg aria-hidden="true"><use href="#icon-link"/></svg><span>Links</span>
-            <button id="edit-links" class="quiet" aria-pressed="false">Edit</button>
-            <button id="add-link" class="icon-button" aria-label="Add link" title="Add link"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
-          </div>
-          <div id="links"></div>
-        </div>
-        <div class="group">
-          <div class="heading">
-            <svg aria-hidden="true"><use href="#icon-bookmark"/></svg><span>Saved prompts</span>
-            <button id="edit-prompts" class="quiet" aria-pressed="false">Edit</button>
-          </div>
-          <div id="prompts"></div>
-        </div>
-        <div class="group">
-          <div class="heading">
             <svg aria-hidden="true"><use href="#icon-message"/></svg><label for="prompt">First prompt</label>
+            <button id="edit-prompts" class="quiet" aria-pressed="false"></button>
             <button id="save-prompt" class="quiet">Save prompt</button>
           </div>
           <textarea id="prompt" placeholder="Fix the date shown in this screenshot"></textarea>
+          <div id="prompts" role="group" aria-label="Saved prompts"></div>
         </div>
         <div class="group">
           <div class="heading">
@@ -96,11 +80,17 @@
         <div class="group">
           <div class="heading">
             <svg aria-hidden="true"><use href="#icon-folder"/></svg><span>Extra folders</span>
-            <button id="first-profile" class="quiet" title="Use this workspace with different folders">Add profile</button>
             <button id="add-folder" class="icon-button" aria-label="Add folder" title="Add folder"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
           </div>
-          <p id="remembered" class="small"></p>
           <div id="folders"></div>
+        </div>
+        <div class="group">
+          <div class="heading">
+            <svg aria-hidden="true"><use href="#icon-link"/></svg><span>Links</span>
+            <button id="edit-links" class="quiet" aria-pressed="false">Edit</button>
+            <button id="add-link" class="icon-button" aria-label="Add link" title="Add link"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
+          </div>
+          <div id="links"></div>
         </div>
       </section>
     </main>
@@ -153,7 +143,9 @@
       <label id="show-after-sending" class="check" hidden><input id="show-sent-list" type="checkbox"><span>Show this list after sending</span></label>
       <button id="new-prompt" class="primary" hidden>New prompt</button>
       <div id="launch-actions">
-        <button id="terminal">Terminal</button>
+        <button id="open-files" class="icon-button"><svg aria-hidden="true"><use href="#icon-folder"/></svg></button>
+        <button id="open-shell" class="icon-button"><svg aria-hidden="true"><use href="#icon-terminal"/></svg></button>
+        <button id="terminal">Claude in terminal</button>
         <button id="send">Send now<kbd id="send-key"></kbd></button>
         <button id="desktop" class="primary"><span id="desktop-label"></span><kbd id="desktop-key"></kbd></button>
       </div>
@@ -166,6 +158,10 @@
         <label for="prompt-text">Prompt</label>
         <textarea id="prompt-text"></textarea>
         <label class="check"><input id="prompt-shared" type="checkbox"><span>Show in every workspace</span></label>
+        <fieldset id="prompt-profiles" class="profile-choice">
+          <legend>Show in profiles</legend>
+          <div></div>
+        </fieldset>
         <p id="prompt-place" class="small"></p>
         <p id="prompt-error" role="alert"></p>
         <div class="actions">
@@ -205,6 +201,10 @@
           <button id="link-pick" type="button">Choose file</button>
         </div>
         <p class="small">A file inside the workspace is saved relative to it, so the link works on other computers too.</p>
+        <fieldset id="link-profiles" class="profile-choice">
+          <legend>Show in profiles</legend>
+          <div></div>
+        </fieldset>
         <p id="link-error" class="form-error" role="alert"></p>
         <div class="actions">
           <button id="link-delete" type="button">Delete</button>

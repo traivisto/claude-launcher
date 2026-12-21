@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
-const { deletePrompt, listPrompts, promptFile, savePrompt } = require('../src/lib/prompts')
+const { deletePrompt, listPrompts, promptFile, renamePromptProfile, savePrompt } = require('../src/lib/prompts')
 
 function workspaces(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'launcher prompts-'))
@@ -41,6 +41,16 @@ test('a prompt can be changed in place, moved first, shared and deleted', (t) =>
   assert.deepEqual(names(two), ['b'])
   deletePrompt(two, listPrompts(two)[0])
   assert.deepEqual(names(one), ['a', 'c'])
+})
+
+test('a prompt can show in some profiles only, but not when it is shared', (t) => {
+  const [one] = workspaces(t)
+  savePrompt(one, { name: 'a', text: 'a', shared: false, profiles: ['Analysis'] })
+  renamePromptProfile(one, 'Analysis', 'Research')
+  const [prompt] = listPrompts(one)
+  assert.deepEqual(prompt.profiles, ['Research'])
+  savePrompt(one, { ...prompt, shared: true })
+  assert.equal('profiles' in listPrompts(one)[0], false)
 })
 
 test('empty prompts are refused and a broken file is left alone', (t) => {

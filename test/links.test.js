@@ -4,7 +4,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
 const { pathToFileURL } = require('node:url')
-const { deleteLink, findLink, linkFile, listLinks, resolveLink, saveLink } = require('../src/lib/links')
+const { deleteLink, findLink, linkFile, listLinks, renameLinkProfile, resolveLink, saveLink } = require('../src/lib/links')
 
 function workspace(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'launcher links-'))
@@ -60,6 +60,16 @@ test('a link can be changed in place and deleted', (t) => {
   deleteLink(dir, a)
   assert.deepEqual(listLinks(dir).map((link) => link.name), ['b'])
   assert.throws(() => findLink(dir, a.id), /no longer saved/)
+})
+
+test('a link can show in some profiles only, and follows their new names', (t) => {
+  const dir = workspace(t)
+  const a = saveLink(dir, { name: 'a', target: 'https://a.example', profiles: ['Default', 'Analysis'] })
+  const b = saveLink(dir, { name: 'b', target: 'https://b.example', profiles: [] })
+  assert.equal('profiles' in b, false)
+  renameLinkProfile(dir, 'analysis', 'Research')
+  assert.deepEqual(findLink(dir, a.id).profiles, ['Default', 'Research'])
+  assert.deepEqual(findLink(dir, b.id), b)
 })
 
 test('a broken file is reported and left alone', (t) => {

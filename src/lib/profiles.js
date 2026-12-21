@@ -97,11 +97,30 @@ function listFolders(config, workspace, id, suggested) {
   return [...new Set([...saved, ...extra])].map((dir) => ({ path: dir, on: folders.includes(dir) }))
 }
 
+// Links and prompts name the profiles they show in, or none to show in all.
+// They follow the projects to other computers, where profiles have other IDs
+// but usually the same names.
+function profileNames({ profiles }) {
+  const names = Array.isArray(profiles) ? profiles.filter((name) => typeof name === 'string') : []
+  return names.length ? { profiles: names } : {}
+}
+
+// The items with the profile renamed, or null if none of them names it.
+function renameInItems(items, from, to) {
+  const same = (name) => name.toLowerCase() === from.toLowerCase()
+  if (!items.some((item) => item.profiles?.some(same))) return null
+  return items.map((item) =>
+    item.profiles ? { ...item, profiles: item.profiles.map((name) => (same(name) ? to : name)) } : item
+  )
+}
+
 module.exports = {
   deleteProfile,
   findProfile,
   listFolders,
+  profileNames,
   profilesOf,
+  renameInItems,
   removeFolder,
   saveProfile,
   selectProfile,

@@ -3,6 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fileURLToPath } = require('node:url')
 const { writeFileAtomic } = require('./config')
+const { profileNames, renameInItems } = require('./profiles')
 
 // A workspace's links live in the workspace, like its prompts. A page inside
 // the workspace is kept as a relative path, so the link works on any computer.
@@ -19,9 +20,9 @@ function read(file) {
     throw new Error(`Couldn't read ${file}. Try again.`)
   }
   try {
-    return JSON.parse(text.replace(/^\uFEFF/, '')).links.map(({ id, name, target }, index) => {
+    return JSON.parse(text.replace(/^\uFEFF/, '')).links.map(({ id, name, target, profiles }, index) => {
       if (typeof name !== 'string' || typeof target !== 'string') throw new Error('Not a link')
-      return { id: String(id ?? `unnamed-${index}`), name, target }
+      return { id: String(id ?? `unnamed-${index}`), name, target, ...profileNames({ profiles }) }
     })
   } catch {
     throw new Error(`Couldn't read ${file}. Fix or remove it, then try again.`)
@@ -83,9 +84,14 @@ function listLinks(workspace) {
 }
 
 // Adds a link, or changes the one with the same id in place.
-function saveLink(workspace, { id, name, target }) {
+function saveLink(workspace, { id, name, target, profiles }) {
   const stored = storedTarget(workspace, target)
-  const link = { id: id ?? randomUUID(), name: name.trim() || defaultName(stored), target: stored }
+  const link = {
+    id: id ?? randomUUID(),
+    name: name.trim() || defaultName(stored),
+    target: stored,
+    ...profileNames({ profiles })
+  }
   const file = linkFile(workspace)
   const links = read(file)
   const index = links.findIndex((item) => item.id === link.id)
@@ -102,10 +108,16 @@ function deleteLink(workspace, { id }) {
   if (rest.length !== links.length) write(file, rest)
 }
 
+function renameLinkProfile(workspace, from, to) {
+  const file = linkFile(workspace)
+  const links = renameInItems(read(file), from, to)
+  if (links) write(file, links)
+}
+
 function findLink(workspace, id) {
   const link = listLinks(workspace).find((item) => item.id === id)
   if (!link) throw new Error('That link is no longer saved.')
   return link
 }
 
-module.exports = { deleteLink, findLink, linkFile, listLinks, resolveLink, saveLink }
+module.exports = { deleteLink, findLink, linkFile, listLinks, renameLinkProfile, resolveLink, saveLink }

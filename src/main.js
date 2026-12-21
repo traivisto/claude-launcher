@@ -6,8 +6,8 @@ const { loadConfig, saveConfig } = require('./lib/config')
 const { scanWorkspaces, suggestFolders } = require('./lib/workspaces')
 const { syncExtraFolders } = require('./lib/claude-settings')
 const { attachmentsDir, newBatchDir, copyAttachments } = require('./lib/attachments')
-const { deletePrompt, listPrompts, savePrompt } = require('./lib/prompts')
-const { deleteLink, findLink, listLinks, resolveLink, saveLink } = require('./lib/links')
+const { deletePrompt, listPrompts, renamePromptProfile, savePrompt } = require('./lib/prompts')
+const { deleteLink, findLink, listLinks, renameLinkProfile, resolveLink, saveLink } = require('./lib/links')
 const {
   deleteProfile,
   findProfile,
@@ -472,7 +472,19 @@ handle('select-profile', (workspace, id) => {
   save()
 })
 handle('save-profile', (workspace, details) => {
-  saveProfile(config, workspace, details)
+  const before = structuredClone(profilesOf(config, workspace))
+  const id = saveProfile(config, workspace, details)
+  const from = before.list.find((item) => item.id === id)?.name
+  const to = findProfile(config, workspace, id).name
+  if (from && from !== to) {
+    try {
+      renameLinkProfile(workspace, from, to)
+      renamePromptProfile(workspace, from, to)
+    } catch (error) {
+      config.profiles[workspace] = before
+      throw error
+    }
+  }
   save()
 })
 handle('delete-profile', (workspace, id) => {
