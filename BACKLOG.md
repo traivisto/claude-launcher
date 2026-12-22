@@ -19,6 +19,8 @@ Built, but not yet confirmed in real use.
 ## New features
 
 - [ ] **Fewer questions about extra folders in the desktop app.** On a Mac, opening a workspace with extra folders first shows "Another app attached <folder>" with a Continue button, and later "Allow Claude to use this folder". Find out whether either can be avoided, for example with `permissions.allow` rules next to `additionalDirectories`, or by passing the folders another way. The first is likely the app's own safety check.
+- [ ] **Choose the model.** Pick one for each workspace or profile, with a one-off change for a launch. Offer the aliases `opus`, `sonnet`, `haiku` and Default, which always mean the newest version, so the list needs no updates when new models come out. A full model name can be typed for anyone who wants to pin one. Background and terminal launches pass `--model`. The desktop app would need `model` in `.claude/settings.local.json`, removed again the way extra folders are; check that the app honours it. Cowork probably can't be told.
+- [ ] **Terminal launch options.** Choose the permission mode or a new worktree for a launch.
 - [ ] **Pin workspaces.** Keep favourites at the top.
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
 - [ ] **Extra folders for every workspace.** Folders that are always included, so that a shared one such as Downloads doesn't have to be added to each workspace.
@@ -26,7 +28,6 @@ Built, but not yet confirmed in real use.
 - [ ] **Create a workspace.** Make a new project folder from the popup and open it straight away.
 - [ ] **Clean up attachments.** Show how much space the copies use and delete old ones on request.
 - [ ] **Send to the launcher from File Explorer and Finder.** Right-click files and open the popup with them attached.
-- [ ] **Terminal launch options.** Choose the model, permission mode or a new worktree for a launch.
 - [ ] **Finnish interface.**
 - [ ] **Send straight away in Cowork.** Its link only fills in the prompt, and no way to send it was found.
 - [ ] **Show where the changes are.** In a git project, a background session edits a separate worktree. Show this in the list of sent sessions.
