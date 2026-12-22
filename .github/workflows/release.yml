@@ -27,7 +27,8 @@ jobs:
           if-no-files-found: error
 
   mac:
-    runs-on: macos-latest
+    # A fixed version, as macos-latest machines were often unavailable.
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
