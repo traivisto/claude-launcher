@@ -39,6 +39,14 @@ To leave a folder out of the list, right-click it and choose **Hide workspace**.
 
 The two icons at the bottom of the popup open the workspace's folder in File Explorer or PowerShell (Finder or Terminal on a Mac). Right-click a workspace in the list for the same choices.
 
+## Groups
+
+Right-click a workspace and choose **Pin to top**, or **Move to group** to put it in a group of your own. You can also drag a workspace to another group, or within its group to change its place. `Ctrl+↑` and `Ctrl+↓` (`⌘` on a Mac) move the chosen workspace up and down in its group. Click a group's heading to collapse it.
+
+Pinned workspaces are always first, then your groups, then the rest under **Other**. Until you use a group, the list has no headings. Each group shows either the most recently used first or the order you choose, and moving a workspace by hand changes it to your order. Change this, rename, reorder or delete groups in Settings. Deleting a group keeps its workspaces.
+
+A search shows one list with each workspace's group next to it, and finds collapsed groups too. Searching for a group's name finds all of its workspaces.
+
 ## Profiles
 
 Use profiles when the same workspace needs different extra folders at different times. Press **Add profile** at the top and name it. It starts with the folders ticked now, and ticks you change afterwards belong to the chosen profile. A profile can also fill in one of your saved prompts, but never replaces text you have written.
@@ -76,7 +84,7 @@ To have the popup close after sending instead, untick **Show this list after sen
 - Attached files are copied to `~/.claude-launcher/attachments/<workspace>/`, and the prompt lists their paths. Copies are never deleted automatically.
 - Prompts too long to pass directly are saved to a file there, and Claude is asked to read it.
 - The launcher asks GitHub for the latest version number when it starts, and after that at most once a day when you open the popup.
-- Settings are in `~/.claude-launcher/config.json`.
+- Settings, groups included, are in `~/.claude-launcher/config.json`.
 
 ## Develop
 

@@ -21,7 +21,6 @@ Built, but not yet confirmed in real use.
 - [ ] **Fewer questions about extra folders in the desktop app.** On a Mac, opening a workspace with extra folders first shows "Another app attached <folder>" with a Continue button, and later "Allow Claude to use this folder". Find out whether either can be avoided, for example with `permissions.allow` rules next to `additionalDirectories`, or by passing the folders another way. The first is likely the app's own safety check.
 - [ ] **Choose the model.** Pick one for each workspace or profile, with a one-off change for a launch. Offer the aliases `opus`, `sonnet`, `haiku` and Default, which always mean the newest version, so the list needs no updates when new models come out. A full model name can be typed for anyone who wants to pin one. Background and terminal launches pass `--model`. The desktop app would need `model` in `.claude/settings.local.json`, removed again the way extra folders are; check that the app honours it. Cowork probably can't be told.
 - [ ] **Terminal launch options.** Choose the permission mode or a new worktree for a launch.
-- [ ] **Group and order workspaces.** Named groups that can be collapsed, with Pinned always at the top. Groups are in an order you choose, and each sorts by recent use or by hand. Move a workspace with the right-click menu or by dragging. Search ignores the groups, and a group's name finds all of its workspaces. Design: https://claude.ai/artifact/TarEx5n27Ggyj7k8dF1nuc
 - [ ] **Instructions from extra folders.** Claude reads the workspace's own `CLAUDE.md`, but not those in extra folders. Setting `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` should make it read them too. The docs only mention folders passed with `--add-dir`, so it may work only in terminal launches. Find out whether background sessions read them when the folders come from `additionalDirectories`, and whether the desktop app can be told at all. If it works, add a setting. Conflicting instructions are not resolved by order, so this does not need a way to order folders. Until then, `@../folder/CLAUDE.md` in the workspace's `CLAUDE.md` works everywhere.
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
 - [ ] **Extra folders for every workspace.** Folders that are always included, so that a shared one such as Downloads doesn't have to be added to each workspace.
@@ -36,6 +35,8 @@ Built, but not yet confirmed in real use.
 
 ## Internal improvements
 
+- [ ] **Collapse groups from the keyboard.** Headings can be collapsed only by clicking or by Tab and Enter, as the arrow keys move the text cursor in the search box.
+
 - [ ] **Decomposed (NFD) names in extra folders.** Attachments get composed names when copied, but folders are passed as they are, so Claude may not find files whose names use NFD.
 - [ ] **Keep the app test in the repo.** The popup was tested by driving the real app with a throwaway script. Turn that into `npm run test:app` and run it on Windows and Mac.
 - [ ] **Sign and notarize the Mac app.** Removes the security warning on first open. Needs a paid Apple Developer account.
@@ -47,6 +48,7 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Groups: pin workspaces to the top, put them in named groups that can be collapsed, and order them by recent use or by hand. Design: https://claude.ai/artifact/TarEx5n27Ggyj7k8dF1nuc
 - [x] Single workspaces: add a project folder in Settings without adding the folder that holds it.
 - [x] Clearer popup: the prompt comes first with the saved prompts below it, links last, and everything that opens something is at the bottom.
 - [x] Links and saved prompts change with the profile. Each can show in one, several or all of them.

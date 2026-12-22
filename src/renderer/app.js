@@ -2,7 +2,7 @@ const api = window.launcher
 const $ = (id) => document.getElementById(id)
 const isMac = api.platform === 'darwin'
 
-let state = { workspaces: [], hidden: [], roots: [], single: [], unreadable: [], sessions: [] }
+let state = { workspaces: [], sections: [], groups: [], hidden: [], roots: [], single: [], unreadable: [], sessions: [] }
 let selected = null
 let attached = []
 let launching = false
@@ -29,6 +29,11 @@ let filled = ''
 let filledKey = null
 // The session just sent, while the list that opened after sending is showing
 let sentId = null
+
+let openGroup = null
+// the workspace to move into a group made in the dialog
+let groupFor = null
+let dragged = null
 
 function setStatus(text, isError = false) {
   $('status').textContent = text
@@ -92,10 +97,36 @@ function hasProfiles(item) {
 function findProfile(item, words) {
   const { active, list } = item.profiles
   const last = list.find((profile) => profile.id === active) ?? list[0]
-  const found = (text) => words.every((word) => text.toLowerCase().includes(word))
+  const group = groupName(item)
+  const found = (text) => words.every((word) => text.toLowerCase().includes(word)) ||
+    (group && words.every((word) => `${group} ${text}`.toLowerCase().includes(word)))
   if (found(item.name)) return last
   if (!hasProfiles(item)) return undefined
   return [last, ...list].find((profile) => found(`${item.name} ${profile.name}`))
+}
+
+function sectionOf(item) {
+  return state.sections.find((section) => section.paths.includes(item.path))
+}
+
+function groupName(item) {
+  return sectionOf(item)?.id ? sectionOf(item).name : ''
+}
+
+function searching() {
+  return Boolean($('search').value.trim())
+}
+
+// The sections of the list as shown now. A search shows one list, without groups.
+function visibleSections() {
+  if (searching()) return [{ id: null, name: null, workspaces: matches() }]
+  const byPath = new Map(state.workspaces.map((item) => [item.path, item]))
+  return state.sections.map((section) => ({ ...section, workspaces: section.paths.map((path) => byPath.get(path)) }))
+}
+
+// The workspaces that can be chosen, in the order shown.
+function visibleList() {
+  return visibleSections().flatMap((section) => (section.collapsed ? [] : section.workspaces))
 }
 
 // Finds workspaces by their own name and those of their profiles, and chooses
@@ -125,29 +156,93 @@ function lastUsedText({ time, isClaude }) {
   return text[0].toUpperCase() + text.slice(1)
 }
 
-function renderWorkspaces() {
-  const visible = matches()
-  const rows = visible.map((item) => {
-    const row = element('div', item.isClaude ? 'workspace' : 'workspace other')
-    const tile = element('span', 'tile', [...item.name][0].toUpperCase())
-    tile.setAttribute('aria-hidden', 'true')
-    const details = hasProfiles(item) ? `${currentProfile(item).name} · ${lastUsedText(item)}` : lastUsedText(item)
-    const text = element('span', 'workspace-text')
-    text.append(element('span', 'workspace-name', item.name), element('span', 'small workspace-details', details))
-    row.append(tile, text)
-    row.setAttribute('role', 'option')
-    row.setAttribute('aria-selected', item.path === selected?.path)
-    row.title = item.path
-    row.onclick = () => select(item)
-    row.ondblclick = () => launch('desktop')
-    row.oncontextmenu = async () => {
-      select(item)
-      const action = await call('workspace-menu')
-      if (action === 'hide') hideWorkspace(item)
-      else if (action) openFolder(action, item)
+function groupHeader(section) {
+  // Other can't be collapsed, but takes dropped workspaces.
+  const header = element(section.id ? 'button' : 'div', 'group-header')
+  if (section.id) header.setAttribute('aria-expanded', String(!section.collapsed))
+  header.append(icon('chevron'), element('span', '', section.name), element('span', 'group-count', String(section.workspaces.length)))
+  if (section.id) {
+    header.onclick = async () => {
+      await call('set-group', section.id, { collapsed: !section.collapsed })
+      await refresh()
     }
-    return row
-  })
+  }
+  dropTarget(header, section, null)
+  return header
+}
+
+// Dropping a workspace on a row puts it in front of that row, and on a heading
+// at the end of that group.
+function dropTarget(target, section, before) {
+  target.ondragover = (event) => {
+    if (!dragged || !event.dataTransfer.types.includes('application/x-workspace')) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = 'move'
+    target.classList.add('drop-here')
+  }
+  target.ondragleave = () => target.classList.remove('drop-here')
+  target.ondrop = async (event) => {
+    if (!dragged) return
+    event.preventDefault()
+    event.stopPropagation()
+    target.classList.remove('drop-here')
+    const item = dragged
+    dragged = null
+    if (before === item.path) return
+    const from = sectionOf(item)
+    const wasRecent = section.id && from?.id === section.id && section.sort === 'recent' && before
+    try {
+      await request('move-to-group', item.path, section.id)
+      if (section.id && before) {
+        // Keep the order that was shown, with the workspace where it was dropped.
+        const paths = section.paths.filter((path) => path !== item.path)
+        paths.splice(paths.indexOf(before), 0, item.path)
+        await request('order-group', section.id, paths)
+      }
+      await refresh()
+      if (wasRecent) setStatus(`${section.name} is now in the order you choose. Change it back in Settings.`)
+      else if (from?.id !== section.id) setStatus(section.id ? `Moved ${item.name} to ${section.name}` : `Took ${item.name} out of ${from.name}`)
+    } catch (error) {
+      setStatus(error.message, true)
+    }
+  }
+}
+
+async function workspaceMenu(item) {
+  select(item)
+  const action = await call('workspace-menu', item.path)
+  if (!action) return
+  if (action === 'hide') return hideWorkspace(item)
+  if (action === 'new-group') return openGroupDialog(null, item)
+  if (action.startsWith('group:')) {
+    await call('move-to-group', item.path, action.slice(6) || null)
+    return refresh()
+  }
+  openFolder(action, item)
+}
+
+// Moves the chosen workspace up (-1) or down (1) in its group.
+async function stepInGroup(step) {
+  if (!selected || searching()) return
+  const section = visibleSections().find((item) => item.id && item.paths.includes(selected.path))
+  if (!section) return
+  const paths = [...section.paths]
+  const index = paths.indexOf(selected.path)
+  const target = index + step
+  if (target < 0 || target >= paths.length) return
+  ;[paths[index], paths[target]] = [paths[target], paths[index]]
+  await call('order-group', section.id, paths)
+  await refresh()
+  if (section.sort === 'recent') setStatus(`${section.name} is now in the order you choose. Change it back in Settings.`)
+}
+
+function renderWorkspaces() {
+  const rows = []
+  for (const section of visibleSections()) {
+    if (section.name) rows.push(groupHeader(section))
+    if (!section.collapsed) rows.push(...section.workspaces.map((item) => workspaceRow(item, section)))
+  }
   if (!rows.length) {
     const text = state.workspaces.length
       ? 'No workspace matches. Try another name.'
@@ -158,6 +253,37 @@ function renderWorkspaces() {
   }
   $('workspaces').replaceChildren(...rows)
   $('workspaces').querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+}
+
+function workspaceRow(item, section) {
+  const row = element('div', item.isClaude ? 'workspace' : 'workspace other')
+  const tile = element('span', 'tile', [...item.name][0].toUpperCase())
+  tile.setAttribute('aria-hidden', 'true')
+  const details = hasProfiles(item) ? `${currentProfile(item).name} · ${lastUsedText(item)}` : lastUsedText(item)
+  const text = element('span', 'workspace-text')
+  text.append(element('span', 'workspace-name', item.name), element('span', 'small workspace-details', details))
+  row.append(tile, text)
+  row.setAttribute('role', 'option')
+  row.setAttribute('aria-selected', item.path === selected?.path)
+  row.title = item.path
+  row.onclick = () => select(item)
+  row.ondblclick = () => launch('desktop')
+  row.oncontextmenu = () => workspaceMenu(item)
+  const group = searching() && groupName(item)
+  if (group) row.append(element('span', 'group-chip', group))
+  if (!searching()) {
+    row.draggable = true
+    row.ondragstart = (event) => {
+      dragged = item
+      event.dataTransfer.setData('application/x-workspace', item.path)
+      event.dataTransfer.effectAllowed = 'move'
+    }
+    row.ondragend = () => {
+      dragged = null
+    }
+    dropTarget(row, section, item.path)
+  }
+  return row
 }
 
 function select(item) {
@@ -188,7 +314,7 @@ function select(item) {
 }
 
 function move(step) {
-  const visible = matches()
+  const visible = visibleList()
   if (!visible.length) return
   const index = visible.findIndex((item) => item.path === selected?.path)
   select(visible[Math.min(Math.max(index + step, 0), visible.length - 1)])
@@ -776,9 +902,76 @@ function renderSettings() {
       return row
     })
   )
+  renderGroups()
   $('hotkey').value = readableHotkey(state.hotkey)
   $('open-at-login').checked = state.openAtLogin
   $('open-at-login').disabled = !state.canOpenAtLogin
+}
+
+function openGroupDialog(group, workspace = null) {
+  openGroup = group
+  groupFor = workspace
+  $('group-dialog-title').textContent = group ? 'Rename group' : 'New group'
+  $('group-name').value = group?.name ?? ''
+  $('group-help').hidden = !workspace
+  $('group-help').textContent = workspace ? `${workspace.name} moves to the new group.` : ''
+  $('group-error').textContent = ''
+  $('group-dialog').showModal()
+  $('group-name').focus()
+}
+
+async function groupAction(channel, ...args) {
+  try {
+    await request(channel, ...args)
+    await refresh()
+  } catch (error) {
+    setStatus(error.message, true)
+  }
+}
+
+function renderGroups() {
+  const shown = state.groups.filter((group) => group.id !== 'pinned' || group.count)
+  $('groups').replaceChildren(
+    ...shown.map((group, index) => {
+      const row = element('div', 'group-row')
+      const pinned = group.id === 'pinned'
+      const sort = element('select')
+      sort.setAttribute('aria-label', `Order in ${group.name}`)
+      sort.append(new Option('Most recent first', 'recent'), new Option('Your order', 'manual'))
+      sort.value = group.sort
+      sort.onchange = () => groupAction('set-group', group.id, { sort: sort.value })
+      const step = (label, symbol, by, disabled) => {
+        const button = element('button', 'icon-button')
+        button.setAttribute('aria-label', `Move ${group.name} ${label}`)
+        button.title = `Move ${label}`
+        button.append(icon(symbol))
+        button.disabled = disabled
+        button.onclick = () => groupAction('move-group', group.id, by)
+        return button
+      }
+      const first = pinned || index === 0 || shown[index - 1].id === 'pinned'
+      const last = pinned || index === shown.length - 1
+      const name = element('span', 'group-name', group.name)
+      const count = element('span', 'small', `${group.count} ${group.count === 1 ? 'workspace' : 'workspaces'}`)
+      row.append(name, count, sort)
+      if (pinned) {
+        row.append(element('span', 'small group-fixed', 'Always first'))
+      } else {
+        const rename = element('button', 'quiet', 'Rename')
+        rename.onclick = () => openGroupDialog(group)
+        row.append(
+          step('up', 'up', -1, first),
+          step('down', 'down', 1, last),
+          rename,
+          removeButton(`Delete ${group.name}`, () => groupAction('delete-group', group.id))
+        )
+      }
+      return row
+    })
+  )
+  $('groups-hint').textContent = shown.length
+    ? 'Deleting a group keeps its workspaces. They move to Other.'
+    : 'Right-click a workspace in the list to pin it or put it in a group.'
 }
 
 function showUpdate({ version, checked, newer }) {
@@ -828,8 +1021,8 @@ async function refresh() {
   if (!next) return
   state = next
   search()
-  const current = state.workspaces.find((item) => item.path === selected?.path)
-  select(current ?? matches()[0])
+  const current = visibleList().find((item) => item.path === selected?.path)
+  select(current ?? visibleList()[0])
   promptsReady = loadPrompts()
   loadLinks()
   renderSessions(state.sessions)
@@ -851,7 +1044,7 @@ function dialogOpen() {
 
 $('search').oninput = () => {
   search()
-  const visible = matches()
+  const visible = visibleList()
   select(visible.find((item) => item.path === selected?.path) ?? visible[0])
 }
 $('terminal').onclick = () => launch('terminal')
@@ -952,6 +1145,22 @@ $('add-root').onclick = async () => {
   await call('add-root')
   await refresh()
 }
+$('add-group').onclick = () => openGroupDialog(null)
+$('group-form').onsubmit = async (event) => {
+  event.preventDefault()
+  try {
+    if (openGroup) await request('rename-group', openGroup.id, $('group-name').value)
+    else await request('create-group', $('group-name').value, groupFor?.path)
+    $('group-dialog').close()
+    await refresh()
+  } catch (error) {
+    $('group-error').textContent = error.message
+  }
+}
+$('group-form').oninput = () => {
+  $('group-error').textContent = ''
+}
+$('group-cancel').onclick = () => $('group-dialog').close()
 $('add-workspace').onclick = async () => {
   await call('add-workspace')
   await refresh()
@@ -992,7 +1201,9 @@ document.addEventListener('keydown', (event) => {
     }
   } else if (event.target.id === 'search' && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
     event.preventDefault()
-    move(event.key === 'ArrowDown' ? 1 : -1)
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    if (isMac ? event.metaKey : event.ctrlKey) stepInGroup(step)
+    else move(step)
   } else if (event.target.id === 'search' && event.key === 'Tab' && !event.shiftKey) {
     event.preventDefault()
     $('prompt').focus()

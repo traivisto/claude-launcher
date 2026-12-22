@@ -4,6 +4,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { loadConfig, saveConfig } = require('./lib/config')
 const { scanWorkspaces, suggestFolders } = require('./lib/workspaces')
+const groups = require('./lib/groups')
 const { syncExtraFolders } = require('./lib/claude-settings')
 const { attachmentsDir, newBatchDir, copyAttachments } = require('./lib/attachments')
 const { deletePrompt, listPrompts, renamePromptProfile, savePrompt } = require('./lib/prompts')
@@ -254,13 +255,27 @@ async function openFolder(workspace, where) {
 }
 
 // Shows the menu of a workspace in the list and gives the chosen action.
-function workspaceMenu() {
+function workspaceMenu(workspace) {
   const isMac = process.platform === 'darwin'
+  const current = groups.groupOf(config, workspace)?.id ?? null
+  const named = config.groups.filter((group) => group.id !== groups.PINNED)
   return new Promise((resolve) => {
     const item = (label, action) => ({ label, click: () => resolve(action) })
+    const choice = (label, id) => ({ label, type: 'radio', checked: current === id, click: () => resolve(`group:${id ?? ''}`) })
     Menu.buildFromTemplate([
       item(isMac ? 'Open in Finder' : 'Open in File Explorer', 'files'),
       item(isMac ? 'Open in Terminal' : 'Open in PowerShell', 'shell'),
+      { type: 'separator' },
+      current === groups.PINNED ? item('Unpin', 'group:') : item('Pin to top', `group:${groups.PINNED}`),
+      {
+        label: 'Move to group',
+        submenu: [
+          ...named.map((group) => choice(group.name, group.id)),
+          ...(named.length ? [{ type: 'separator' }] : []),
+          item('New group…', 'new-group'),
+          ...(current ? [item('No group', 'group:')] : [])
+        ]
+      },
       { type: 'separator' },
       item('Hide workspace', 'hide')
     ]).popup({
@@ -401,8 +416,19 @@ handle('state', async () => {
   workspaces = scan.workspaces
     .filter((item) => !config.hidden.includes(item.path))
     .map((item) => ({ ...item, app: config.apps[item.path] ?? 'code', profiles: profilesOf(config, item.path) }))
+  const sections = groups.arrange(workspaces, config.groups).map(({ workspaces: list, ...section }) => ({
+    ...section,
+    paths: list.map((item) => item.path)
+  }))
   return {
     workspaces,
+    sections,
+    groups: config.groups.map(({ id, name, sort, members }) => ({
+      id,
+      name,
+      sort,
+      count: members.filter((member) => workspaces.some((item) => item.path === member)).length
+    })),
     unreadable: scan.unreadable,
     hidden: config.hidden.map((dir) => ({ path: dir, name: path.basename(dir) })),
     update: updateInfo(),
@@ -497,6 +523,36 @@ handle('workspace-menu', workspaceMenu)
 handle('set-app', (workspace, name) => {
   if (name === 'cowork') config.apps[workspace] = name
   else delete config.apps[workspace]
+  save()
+})
+handle('create-group', (name, workspace) => {
+  const id = groups.createGroup(config, name)
+  if (workspace) groups.moveToGroup(config, workspace, id)
+  save()
+  return id
+})
+handle('rename-group', (id, name) => {
+  groups.renameGroup(config, id, name)
+  save()
+})
+handle('delete-group', (id) => {
+  groups.deleteGroup(config, id)
+  save()
+})
+handle('move-group', (id, step) => {
+  groups.moveGroup(config, id, step)
+  save()
+})
+handle('set-group', (id, changes) => {
+  groups.setGroup(config, id, changes)
+  save()
+})
+handle('move-to-group', (workspace, id, before) => {
+  groups.moveToGroup(config, workspace, id || null, before)
+  save()
+})
+handle('order-group', (id, shown) => {
+  groups.orderGroup(config, id, shown)
   save()
 })
 handle('set-hidden', (workspace, hidden) => {
