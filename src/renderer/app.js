@@ -100,9 +100,11 @@ function findProfile(item, words) {
   const group = groupName(item)
   const found = (text) => words.every((word) => text.toLowerCase().includes(word)) ||
     (group && words.every((word) => `${group} ${text}`.toLowerCase().includes(word)))
-  if (found(item.name)) return last
+  // A renamed workspace is found by both names.
+  const names = [...new Set([item.label, item.name])]
+  if (names.some(found)) return last
   if (!hasProfiles(item)) return undefined
-  return [last, ...list].find((profile) => found(`${item.name} ${profile.name}`))
+  return [last, ...list].find((profile) => names.some((name) => found(`${name} ${profile.name}`)))
 }
 
 function sectionOf(item) {
@@ -202,7 +204,7 @@ function dropTarget(target, section, before) {
       }
       await refresh()
       if (wasRecent) setStatus(`${section.name} is now in the order you choose. Change it back in Settings.`)
-      else if (from?.id !== section.id) setStatus(section.id ? `Moved ${item.name} to ${section.name}` : `Took ${item.name} out of ${from.name}`)
+      else if (from?.id !== section.id) setStatus(section.id ? `Moved ${item.label} to ${section.name}` : `Took ${item.label} out of ${from.name}`)
     } catch (error) {
       setStatus(error.message, true)
     }
@@ -215,6 +217,7 @@ async function workspaceMenu(item) {
   if (!action) return
   if (action === 'hide') return hideWorkspace(item)
   if (action === 'new-group') return openGroupDialog(null, item)
+  if (action === 'rename') return openNameDialog(item)
   if (action.startsWith('group:')) {
     await call('move-to-group', item.path, action.slice(6) || null)
     return refresh()
@@ -252,20 +255,55 @@ function renderWorkspaces() {
     rows.push(element('p', 'hint', text))
   }
   $('workspaces').replaceChildren(...rows)
+  for (const name of $('workspaces').querySelectorAll('.workspace-name')) shortenMiddle(name)
   $('workspaces').querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+}
+
+const measure = document.createElement('canvas').getContext('2d')
+
+// Shortens a name that doesn't fit by leaving out its middle, as the end of a
+// long folder name, such as a Teams channel, often tells it apart.
+function shortenMiddle(element) {
+  const full = element.dataset.full
+  element.textContent = full
+  const width = element.clientWidth
+  if (!width || element.scrollWidth <= width) return
+  measure.font = getComputedStyle(element).font
+  const chars = [...full]
+  const fits = (kept) => {
+    const head = Math.ceil(kept * 0.3)
+    const text = `${chars.slice(0, head).join('').trimEnd()}…${chars.slice(chars.length - (kept - head)).join('').trimStart()}`
+    return measure.measureText(text).width <= width ? text : null
+  }
+  let low = 2
+  let high = chars.length - 1
+  let best = fits(low) ?? '…'
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2)
+    const text = fits(middle)
+    if (text) {
+      best = text
+      low = middle + 1
+    } else {
+      high = middle - 1
+    }
+  }
+  element.textContent = best
 }
 
 function workspaceRow(item, section) {
   const row = element('div', item.isClaude ? 'workspace' : 'workspace other')
-  const tile = element('span', 'tile', [...item.name][0].toUpperCase())
+  const tile = element('span', 'tile', [...item.label][0].toUpperCase())
   tile.setAttribute('aria-hidden', 'true')
   const details = hasProfiles(item) ? `${currentProfile(item).name} · ${lastUsedText(item)}` : lastUsedText(item)
   const text = element('span', 'workspace-text')
-  text.append(element('span', 'workspace-name', item.name), element('span', 'small workspace-details', details))
+  const name = element('span', 'workspace-name', item.label)
+  name.dataset.full = item.label
+  text.append(name, element('span', 'small workspace-details', details))
   row.append(tile, text)
   row.setAttribute('role', 'option')
   row.setAttribute('aria-selected', item.path === selected?.path)
-  row.title = item.path
+  row.title = item.label === item.name ? item.path : `${item.path}\nShown as ${item.label}`
   row.onclick = () => select(item)
   row.ondblclick = () => launch('desktop')
   row.oncontextmenu = () => workspaceMenu(item)
@@ -322,7 +360,7 @@ function move(step) {
 
 async function hideWorkspace(item) {
   if (!item) return
-  const { name, path } = item
+  const { label: name, path } = item
   try {
     await request('set-hidden', path, true)
     await refresh()
@@ -540,7 +578,7 @@ function showPromptPlace() {
   $('prompt-profiles').hidden = $('prompt-shared').checked || !hasProfiles(selected)
   $('prompt-place').textContent = $('prompt-shared').checked
     ? 'Saved in the folder that holds your workspaces'
-    : `Saved in the .claude folder of ${selected.name}`
+    : `Saved in the .claude folder of ${selected.label}`
 }
 
 async function changePrompt(channel, details) {
@@ -792,7 +830,7 @@ const STATES = {
 }
 
 function workspaceName(path) {
-  return path.split(/[\\/]/).pop()
+  return state.workspaces.find((item) => item.path === path)?.label ?? path.split(/[\\/]/).pop()
 }
 
 async function sessionAction(channel, id, text) {
@@ -906,6 +944,29 @@ function renderSettings() {
   $('hotkey').value = readableHotkey(state.hotkey)
   $('open-at-login').checked = state.openAtLogin
   $('open-at-login').disabled = !state.canOpenAtLogin
+}
+
+let naming = null
+
+function openNameDialog(item) {
+  naming = item
+  $('name-input').value = item.label === item.name ? '' : item.label
+  $('name-input').placeholder = item.name
+  $('name-path').textContent = item.path
+  $('name-reset').hidden = item.label === item.name
+  $('name-error').textContent = ''
+  $('name-dialog').showModal()
+  $('name-input').focus()
+}
+
+async function saveName(name) {
+  try {
+    await request('rename-workspace', naming.path, name)
+    $('name-dialog').close()
+    await refresh()
+  } catch (error) {
+    $('name-error').textContent = error.message
+  }
 }
 
 function openGroupDialog(group, workspace = null) {
@@ -1146,6 +1207,16 @@ $('add-root').onclick = async () => {
   await refresh()
 }
 $('add-group').onclick = () => openGroupDialog(null)
+$('name-form').onsubmit = (event) => {
+  event.preventDefault()
+  saveName($('name-input').value)
+}
+$('name-reset').onclick = () => saveName('')
+$('name-cancel').onclick = () => $('name-dialog').close()
+// The sidebar keeps its width, but the window may change size.
+window.addEventListener('resize', () => {
+  for (const name of $('workspaces').querySelectorAll('.workspace-name')) shortenMiddle(name)
+})
 $('group-form').onsubmit = async (event) => {
   event.preventDefault()
   try {

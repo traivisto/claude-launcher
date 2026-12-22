@@ -35,6 +35,8 @@ Press `Alt+Shift+Space` (change it in Settings), then:
 
 Drop files anywhere in the popup to attach them, or paste them. Dropped folders become extra folders.
 
+Long names are shortened in the middle, so that their end shows. To give a workspace a shorter name, such as a Teams channel's instead of its whole synced folder name, right-click it and choose **Rename…**. The folder itself isn't renamed. The dialog shows the full path, as does pointing at the workspace, and a search finds it by both names.
+
 To leave a folder out of the list, right-click it and choose **Hide workspace**. Settings lists the hidden ones and can bring them back. The folder itself isn't touched.
 
 The two icons at the bottom of the popup open the workspace's folder in File Explorer or PowerShell (Finder or Terminal on a Mac). Right-click a workspace in the list for the same choices.

@@ -208,6 +208,22 @@
         </div>
       </form>
     </dialog>
+    <dialog id="name-dialog" aria-labelledby="name-dialog-title">
+      <form id="name-form" method="dialog">
+        <h1 id="name-dialog-title">Rename workspace</h1>
+        <label for="name-input">Name in the launcher</label>
+        <input id="name-input" type="text" aria-describedby="name-help">
+        <p id="name-help" class="small">The folder itself keeps its name. Leave this empty to show the folder's name.</p>
+        <p class="small">Folder: <span id="name-path" class="name-path"></span></p>
+        <p id="name-error" class="form-error" role="alert"></p>
+        <div class="actions">
+          <button id="name-reset" type="button">Use folder name</button>
+          <span></span>
+          <button id="name-cancel" type="button">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="group-dialog" aria-labelledby="group-dialog-title">
       <form id="group-form" method="dialog">
         <h1 id="group-dialog-title"></h1>
