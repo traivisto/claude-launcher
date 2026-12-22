@@ -35,7 +35,9 @@ Press `Alt+Shift+Space` (change it in Settings), then:
 
 Drop files anywhere in the popup to attach them, or paste them. Dropped folders become extra folders.
 
-Long names are shortened in the middle, so that their end shows. To give a workspace a shorter name, such as a Teams channel's instead of its whole synced folder name, right-click it and choose **Rename…**. The folder itself isn't renamed. The dialog shows the full path, as does pointing at the workspace, and a search finds it by both names.
+Long names are shortened in the middle, so that their end shows. To give a workspace a shorter name, such as a Teams channel's instead of its whole synced folder name, right-click it and choose **Name and description…**. The folder itself isn't renamed. The dialog shows the full path, as does pointing at the workspace, and a search finds it by both names.
+
+The same dialog takes an optional description of up to 120 characters, shown under the name in the list instead of when it was last used. The top of the popup shows the chosen workspace's name, its whole description, when it was last used and its folder, with **Edit** to change them.
 
 To leave a folder out of the list, right-click it and choose **Hide workspace**. Settings lists the hidden ones and can bring them back. The folder itself isn't touched.
 
@@ -82,6 +84,7 @@ To have the popup close after sending instead, untick **Show this list after sen
 - Extra folders are suggested from the workspace's `CLAUDE.md` and from files its recent sessions used. Ticks are remembered for each profile of a workspace.
 - Sending in the background or opening in the desktop app writes the ticked folders to `permissions.additionalDirectories` in the workspace's `.claude/settings.local.json`. Only entries the launcher added are ever removed. Terminal launches use `--add-dir` instead.
 - Saved prompts are in the workspace's `.claude/launcher-prompts.json`. Those shown in every workspace are in `launcher-prompts.json` in the folder that holds the workspaces. Both follow the projects if the folders sync. In a git project, the prompts can end up in the repo.
+- A workspace's description is in its `.claude/launcher-workspace.json`, so it follows the project like saved prompts. Its name in the launcher is only in the launcher's settings.
 - Links are in the workspace's `.claude/launcher-links.json`. A file inside the workspace is saved relative to it, so the link works wherever the workspace syncs to. Links and prompts refer to profiles by name, so on another computer they follow a profile with the same name, and show in every profile if there is none. A web address opens in the default browser and a file in the app that opens it.
 - Attached files are copied to `~/.claude-launcher/attachments/<workspace>/`, and the prompt lists their paths. Copies are never deleted automatically.
 - Prompts too long to pass directly are saved to a file there, and Claude is asked to read it.

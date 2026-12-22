@@ -5,6 +5,7 @@ const path = require('node:path')
 const { loadConfig, saveConfig } = require('./lib/config')
 const { scanWorkspaces, suggestFolders } = require('./lib/workspaces')
 const groups = require('./lib/groups')
+const { readDescription, saveDescription } = require('./lib/descriptions')
 const { syncExtraFolders } = require('./lib/claude-settings')
 const { attachmentsDir, newBatchDir, copyAttachments } = require('./lib/attachments')
 const { deletePrompt, listPrompts, renamePromptProfile, savePrompt } = require('./lib/prompts')
@@ -268,7 +269,7 @@ function workspaceMenu(workspace) {
     Menu.buildFromTemplate([
       item(isMac ? 'Open in Finder' : 'Open in File Explorer', 'files'),
       item(isMac ? 'Open in Terminal' : 'Open in PowerShell', 'shell'),
-      item('Rename…', 'rename'),
+      item('Name and description…', 'rename'),
       { type: 'separator' },
       current === groups.PINNED ? item('Unpin', 'group:') : item('Pin to top', `group:${groups.PINNED}`),
       {
@@ -422,6 +423,7 @@ handle('state', async () => {
     .map((item) => ({
       ...item,
       label: config.names[item.path] ?? item.name,
+      description: readDescription(item.path),
       app: config.apps[item.path] ?? 'code',
       profiles: profilesOf(config, item.path)
     }))
@@ -564,12 +566,14 @@ handle('order-group', (id, shown) => {
   groups.orderGroup(config, id, shown)
   save()
 })
-// An empty name, or the folder's own, shows the folder's name again.
-handle('rename-workspace', (workspace, name) => {
+// An empty name, or the folder's own, shows the folder's name again. The
+// description is saved in the workspace.
+handle('save-details', (workspace, { name, description }) => {
   const trimmed = name.trim()
   if (!trimmed || trimmed === path.basename(workspace)) delete config.names[workspace]
   else config.names[workspace] = trimmed
   save()
+  saveDescription(workspace, description)
 })
 handle('set-hidden', (workspace, hidden) => {
   config.hidden = config.hidden.filter((item) => item !== workspace)
