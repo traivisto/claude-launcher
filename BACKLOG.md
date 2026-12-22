@@ -48,6 +48,7 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Rename workspaces in the launcher, and shorten long names in the middle.
 - [x] Groups: pin workspaces to the top, put them in named groups that can be collapsed, and order them by recent use or by hand. Design: https://claude.ai/artifact/TarEx5n27Ggyj7k8dF1nuc
 - [x] Single workspaces: add a project folder in Settings without adding the folder that holds it.
 - [x] Clearer popup: the prompt comes first with the saved prompts below it, links last, and everything that opens something is at the bottom.

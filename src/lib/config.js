@@ -20,6 +20,8 @@ const DEFAULTS = {
   lastUsed: {},
   // workspace path -> 'cowork' for those that open there instead of in Code
   apps: {},
+  // workspace path -> name shown instead of the folder's name
+  names: {},
   // named groups of workspaces, as kept by lib/groups.js
   groups: [],
   // paths of workspaces left out of the list

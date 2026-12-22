@@ -238,7 +238,10 @@ async function openTerminal(options) {
 
 async function foldersFor(workspace, profile) {
   const suggested = await suggestFolders({ workspace, workspaces, projectsDir: PROJECTS_DIR })
-  return listFolders(config, workspace, profile, suggested).map((folder) => ({ ...folder, name: path.basename(folder.path) }))
+  return listFolders(config, workspace, profile, suggested).map((folder) => ({
+    ...folder,
+    name: config.names[folder.path] ?? path.basename(folder.path)
+  }))
 }
 
 async function openPath(target) {
@@ -265,6 +268,7 @@ function workspaceMenu(workspace) {
     Menu.buildFromTemplate([
       item(isMac ? 'Open in Finder' : 'Open in File Explorer', 'files'),
       item(isMac ? 'Open in Terminal' : 'Open in PowerShell', 'shell'),
+      item('Rename…', 'rename'),
       { type: 'separator' },
       current === groups.PINNED ? item('Unpin', 'group:') : item('Pin to top', `group:${groups.PINNED}`),
       {
@@ -415,7 +419,12 @@ handle('state', async () => {
   const scan = await scanWorkspaces({ roots: config.roots, single: config.workspaces, projectsDir: PROJECTS_DIR, lastUsed: config.lastUsed })
   workspaces = scan.workspaces
     .filter((item) => !config.hidden.includes(item.path))
-    .map((item) => ({ ...item, app: config.apps[item.path] ?? 'code', profiles: profilesOf(config, item.path) }))
+    .map((item) => ({
+      ...item,
+      label: config.names[item.path] ?? item.name,
+      app: config.apps[item.path] ?? 'code',
+      profiles: profilesOf(config, item.path)
+    }))
   const sections = groups.arrange(workspaces, config.groups).map(({ workspaces: list, ...section }) => ({
     ...section,
     paths: list.map((item) => item.path)
@@ -430,7 +439,7 @@ handle('state', async () => {
       count: members.filter((member) => workspaces.some((item) => item.path === member)).length
     })),
     unreadable: scan.unreadable,
-    hidden: config.hidden.map((dir) => ({ path: dir, name: path.basename(dir) })),
+    hidden: config.hidden.map((dir) => ({ path: dir, name: config.names[dir] ?? path.basename(dir) })),
     update: updateInfo(),
     roots: config.roots,
     single: config.workspaces,
@@ -553,6 +562,13 @@ handle('move-to-group', (workspace, id, before) => {
 })
 handle('order-group', (id, shown) => {
   groups.orderGroup(config, id, shown)
+  save()
+})
+// An empty name, or the folder's own, shows the folder's name again.
+handle('rename-workspace', (workspace, name) => {
+  const trimmed = name.trim()
+  if (!trimmed || trimmed === path.basename(workspace)) delete config.names[workspace]
+  else config.names[workspace] = trimmed
   save()
 })
 handle('set-hidden', (workspace, hidden) => {

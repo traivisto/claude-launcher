@@ -95,9 +95,9 @@ input, textarea { user-select: text; }
 
 dialog { width: 520px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--page); color: var(--text); }
 dialog::backdrop { background: rgb(0 0 0 / 45%); }
-#prompt-form, #link-form, #profile-form, #group-form { display: flex; flex-direction: column; gap: 8px; }
-#prompt-form h1, #link-form h1, #profile-form h1, #group-form h1 { margin-bottom: 4px; }
-#prompt-name, #link-name, #link-target, #profile-name, #profile-prompt, #group-name { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
+#prompt-form, #link-form, #profile-form, #group-form, #name-form { display: flex; flex-direction: column; gap: 8px; }
+#prompt-form h1, #link-form h1, #profile-form h1, #group-form h1, #name-form h1 { margin-bottom: 4px; }
+#prompt-name, #link-name, #link-target, #profile-name, #profile-prompt, #group-name, #name-input { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
 #prompt-text { min-height: 150px; }
 #prompt-error, .form-error { color: var(--error); font-size: 13px; }
 #prompt-error:empty, .form-error:empty { display: none; }
@@ -167,3 +167,4 @@ div.group-header { padding-left: 8px; }
 .group-fixed { grid-column: span 4; text-align: right; }
 #groups-hint:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .group-header svg { transition: none; } }
+.name-path { color: var(--text); overflow-wrap: anywhere; user-select: text; }
