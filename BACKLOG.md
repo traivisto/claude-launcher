@@ -19,7 +19,6 @@ Built, but not yet confirmed in real use.
 ## New features
 
 - [ ] **Fewer questions about extra folders in the desktop app.** On a Mac, opening a workspace with extra folders first shows "Another app attached <folder>" with a Continue button, and later "Allow Claude to use this folder". Find out whether either can be avoided, for example with `permissions.allow` rules next to `additionalDirectories`, or by passing the folders another way. The first is likely the app's own safety check.
-- [ ] **Choose the model.** Pick one for each workspace or profile, with a one-off change for a launch. Offer the aliases `opus`, `sonnet`, `haiku` and Default, which always mean the newest version, so the list needs no updates when new models come out. A full model name can be typed for anyone who wants to pin one. Background and terminal launches pass `--model`. The desktop app would need `model` in `.claude/settings.local.json`, removed again the way extra folders are; check that the app honours it. Cowork probably can't be told.
 - [ ] **Terminal launch options.** Choose the permission mode or a new worktree for a launch.
 - [ ] **Instructions from extra folders.** Claude reads the workspace's own `CLAUDE.md`, but not those in extra folders. Setting `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` should make it read them too. The docs only mention folders passed with `--add-dir`, so it may work only in terminal launches. Find out whether background sessions read them when the folders come from `additionalDirectories`, and whether the desktop app can be told at all. If it works, add a setting. Conflicting instructions are not resolved by order, so this does not need a way to order folders. Until then, `@../folder/CLAUDE.md` in the workspace's `CLAUDE.md` works everywhere.
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
@@ -45,6 +44,10 @@ Built, but not yet confirmed in real use.
 - [ ] **Log file.** Errors outside the popup are only printed to the console, which an installed app doesn't show.
 - [ ] **Monochrome Mac menu bar icon** that follows light and dark mode.
 - [ ] **Try drawing without the GPU on a Mac.** On Windows it saves about 80 MB of memory.
+
+## Dropped
+
+- **Choose the model.** No good way was found. Background and terminal launches could pass `--model`, but the desktop app, where most launches open, doesn't take a model from the launcher: with `"model": "opus"` in the workspace's `.claude/settings.local.json`, its model picker still showed the usual model, whether the session was opened from the launcher or from the app (tested 22 December 2026). A choice that works only for some launches would be confusing, so pick the model in the app or with `/model` instead.
 
 ## Done
 
