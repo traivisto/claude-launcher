@@ -21,7 +21,7 @@ Built, but not yet confirmed in real use.
 - [ ] **Fewer questions about extra folders in the desktop app.** On a Mac, opening a workspace with extra folders first shows "Another app attached <folder>" with a Continue button, and later "Allow Claude to use this folder". Find out whether either can be avoided, for example with `permissions.allow` rules next to `additionalDirectories`, or by passing the folders another way. The first is likely the app's own safety check.
 - [ ] **Choose the model.** Pick one for each workspace or profile, with a one-off change for a launch. Offer the aliases `opus`, `sonnet`, `haiku` and Default, which always mean the newest version, so the list needs no updates when new models come out. A full model name can be typed for anyone who wants to pin one. Background and terminal launches pass `--model`. The desktop app would need `model` in `.claude/settings.local.json`, removed again the way extra folders are; check that the app honours it. Cowork probably can't be told.
 - [ ] **Terminal launch options.** Choose the permission mode or a new worktree for a launch.
-- [ ] **Pin workspaces.** Keep favourites at the top.
+- [ ] **Group and order workspaces.** Named groups that can be collapsed, with Pinned always at the top. Groups are in an order you choose, and each sorts by recent use or by hand. Move a workspace with the right-click menu or by dragging. Search ignores the groups, and a group's name finds all of its workspaces. Design: https://claude.ai/artifact/TarEx5n27Ggyj7k8dF1nuc
 - [ ] **Let other windows cover the popup.** It stays on top until closed, which helps when dragging files in but can get in the way.
 - [ ] **Extra folders for every workspace.** Folders that are always included, so that a shared one such as Downloads doesn't have to be added to each workspace.
 - [ ] **Reopen recent sessions.** List a workspace's latest sessions and continue one instead of always starting a new one.
@@ -46,6 +46,7 @@ Built, but not yet confirmed in real use.
 
 ## Done
 
+- [x] Single workspaces: add a project folder in Settings without adding the folder that holds it.
 - [x] Clearer popup: the prompt comes first with the saved prompts below it, links last, and everything that opens something is at the bottom.
 - [x] Links and saved prompts change with the profile. Each can show in one, several or all of them.
 - [x] Profiles: named sets of extra folders for one workspace, each with an optional saved prompt to fill in. The search finds them too.
