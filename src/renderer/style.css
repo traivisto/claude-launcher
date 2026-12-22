@@ -168,3 +168,12 @@ div.group-header { padding-left: 8px; }
 #groups-hint:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .group-header svg { transition: none; } }
 .name-path { color: var(--text); overflow-wrap: anywhere; user-select: text; }
+#workspace-header { display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.header-title { display: flex; align-items: center; gap: 8px; }
+#header-name { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+#header-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+#header-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.label-row { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+.label-row label { flex: 1; }
+#description-input { min-height: 0; padding: 9px 12px; }
+.workspace-details { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -102,6 +102,7 @@ function findProfile(item, words) {
     (group && words.every((word) => `${group} ${text}`.toLowerCase().includes(word)))
   // A renamed workspace is found by both names.
   const names = [...new Set([item.label, item.name])]
+  if (item.description) names.push(`${item.label} ${item.description}`)
   if (names.some(found)) return last
   if (!hasProfiles(item)) return undefined
   return [last, ...list].find((profile) => names.some((name) => found(`${name} ${profile.name}`)))
@@ -295,7 +296,9 @@ function workspaceRow(item, section) {
   const row = element('div', item.isClaude ? 'workspace' : 'workspace other')
   const tile = element('span', 'tile', [...item.label][0].toUpperCase())
   tile.setAttribute('aria-hidden', 'true')
-  const details = hasProfiles(item) ? `${currentProfile(item).name} · ${lastUsedText(item)}` : lastUsedText(item)
+  // A description takes the place of the details, so that every row keeps its height.
+  const details = item.description ||
+    (hasProfiles(item) ? `${currentProfile(item).name} · ${lastUsedText(item)}` : lastUsedText(item))
   const text = element('span', 'workspace-text')
   const name = element('span', 'workspace-name', item.label)
   name.dataset.full = item.label
@@ -340,6 +343,7 @@ function select(item) {
     loadLinks()
   }
   showProfiles()
+  showHeader()
   const key = selected && `${selected.path}\n${selected.profile}`
   if (changed || key !== shownKey) {
     shownKey = key
@@ -356,6 +360,18 @@ function move(step) {
   if (!visible.length) return
   const index = visible.findIndex((item) => item.path === selected?.path)
   select(visible[Math.min(Math.max(index + step, 0), visible.length - 1)])
+}
+
+// The chosen workspace's name, description, last use and folder.
+function showHeader() {
+  $('workspace-header').hidden = !selected
+  if (!selected) return
+  $('header-name').textContent = selected.label
+  $('header-description').textContent = selected.description
+  $('header-description').hidden = !selected.description
+  const used = selected.time ? `Last used ${lastUsedText(selected).toLowerCase()}` : lastUsedText(selected)
+  $('header-path').textContent = `${used} · ${selected.path}`
+  $('header-path').title = selected.path
 }
 
 async function hideWorkspace(item) {
@@ -954,14 +970,20 @@ function openNameDialog(item) {
   $('name-input').placeholder = item.name
   $('name-path').textContent = item.path
   $('name-reset').hidden = item.label === item.name
+  $('description-input').value = item.description
+  countDescription()
   $('name-error').textContent = ''
   $('name-dialog').showModal()
   $('name-input').focus()
 }
 
+function countDescription() {
+  $('description-count').textContent = `${[...$('description-input').value].length} / ${$('description-input').maxLength}`
+}
+
 async function saveName(name) {
   try {
-    await request('rename-workspace', naming.path, name)
+    await request('save-details', naming.path, { name, description: $('description-input').value })
     $('name-dialog').close()
     await refresh()
   } catch (error) {
@@ -1211,7 +1233,24 @@ $('name-form').onsubmit = (event) => {
   event.preventDefault()
   saveName($('name-input').value)
 }
-$('name-reset').onclick = () => saveName('')
+$('name-reset').onclick = () => {
+  $('name-input').value = ''
+  $('name-reset').hidden = true
+  $('name-input').focus()
+}
+$('description-input').oninput = () => {
+  // One line: a pasted line break becomes a space.
+  const input = $('description-input')
+  if (/\n/.test(input.value)) input.value = input.value.replace(/\s*\n\s*/g, ' ')
+  countDescription()
+}
+$('description-input').onkeydown = (event) => {
+  if (event.key !== 'Enter') return
+  event.preventDefault()
+  event.stopPropagation()
+  $('name-form').requestSubmit()
+}
+$('edit-details').onclick = () => selected && openNameDialog(selected)
 $('name-cancel').onclick = () => $('name-dialog').close()
 // The sidebar keeps its width, but the window may change size.
 window.addEventListener('resize', () => {

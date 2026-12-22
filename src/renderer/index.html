@@ -48,6 +48,14 @@
     <main id="launch-view">
       <div id="workspaces" role="listbox" aria-label="Workspaces"></div>
       <section>
+        <div id="workspace-header" hidden>
+          <div class="header-title">
+            <h2 id="header-name"></h2>
+            <button id="edit-details" class="quiet">Edit</button>
+          </div>
+          <p id="header-description"></p>
+          <p id="header-path" class="small"></p>
+        </div>
         <div id="workspace-options">
           <div id="app-choice" role="radiogroup" aria-label="Open in">
             <label><input type="radio" name="app" value="code" checked><span>Code</span></label>
@@ -210,10 +218,16 @@
     </dialog>
     <dialog id="name-dialog" aria-labelledby="name-dialog-title">
       <form id="name-form" method="dialog">
-        <h1 id="name-dialog-title">Rename workspace</h1>
+        <h1 id="name-dialog-title">Name and description</h1>
         <label for="name-input">Name in the launcher</label>
         <input id="name-input" type="text" aria-describedby="name-help">
         <p id="name-help" class="small">The folder itself keeps its name. Leave this empty to show the folder's name.</p>
+        <div class="label-row">
+          <label for="description-input">Description <span class="small">(optional)</span></label>
+          <span id="description-count" class="small" aria-live="polite"></span>
+        </div>
+        <textarea id="description-input" rows="2" maxlength="120" aria-describedby="description-help"></textarea>
+        <p id="description-help" class="small">Shown under the name in the list, and saved in the workspace's .claude folder so it follows the project. Search finds it too.</p>
         <p class="small">Folder: <span id="name-path" class="name-path"></span></p>
         <p id="name-error" class="form-error" role="alert"></p>
         <div class="actions">
