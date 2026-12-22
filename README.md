@@ -16,7 +16,7 @@ Download the file for your computer from the [latest release](https://github.com
 
 **Update:** the popup shows an **Update** button when a newer version is out. Download it, quit the launcher from its tray or menu bar icon, and replace the old app in the same place. Your settings are kept.
 
-On first start, add the folder that holds your projects. Settings aren't shared between computers.
+On first start, add the folder that holds your projects. Each folder inside it becomes a workspace. To add a project folder that is somewhere else, add it under **Single workspaces** in Settings. Settings aren't shared between computers.
 
 ## Use
 
@@ -38,6 +38,14 @@ Drop files anywhere in the popup to attach them, or paste them. Dropped folders 
 To leave a folder out of the list, right-click it and choose **Hide workspace**. Settings lists the hidden ones and can bring them back. The folder itself isn't touched.
 
 The two icons at the bottom of the popup open the workspace's folder in File Explorer or PowerShell (Finder or Terminal on a Mac). Right-click a workspace in the list for the same choices.
+
+## Groups
+
+Right-click a workspace and choose **Pin to top**, or **Move to group** to put it in a group of your own. You can also drag a workspace to another group, or within its group to change its place. `Ctrl+↑` and `Ctrl+↓` (`⌘` on a Mac) move the chosen workspace up and down in its group. Click a group's heading to collapse it.
+
+Pinned workspaces are always first, then your groups, then the rest under **Other**. Until you use a group, the list has no headings. Each group shows either the most recently used first or the order you choose, and moving a workspace by hand changes it to your order. Change this, rename, reorder or delete groups in Settings. Deleting a group keeps its workspaces.
+
+A search shows one list with each workspace's group next to it, and finds collapsed groups too. Searching for a group's name finds all of its workspaces.
 
 ## Profiles
 
@@ -68,7 +76,7 @@ To have the popup close after sending instead, untick **Show this list after sen
 
 ## How it works
 
-- Every folder directly inside the folders chosen in Settings is a workspace. Those with a `.claude` folder, a `CLAUDE.md` or Claude Code history come first, most recent at the top.
+- Every folder directly inside the folders chosen in Settings is a workspace, as is each single workspace added there. Those with a `.claude` folder, a `CLAUDE.md` or Claude Code history come first, most recent at the top.
 - Extra folders are suggested from the workspace's `CLAUDE.md` and from files its recent sessions used. Ticks are remembered for each profile of a workspace.
 - Sending in the background or opening in the desktop app writes the ticked folders to `permissions.additionalDirectories` in the workspace's `.claude/settings.local.json`. Only entries the launcher added are ever removed. Terminal launches use `--add-dir` instead.
 - Saved prompts are in the workspace's `.claude/launcher-prompts.json`. Those shown in every workspace are in `launcher-prompts.json` in the folder that holds the workspaces. Both follow the projects if the folders sync. In a git project, the prompts can end up in the repo.
@@ -76,7 +84,7 @@ To have the popup close after sending instead, untick **Show this list after sen
 - Attached files are copied to `~/.claude-launcher/attachments/<workspace>/`, and the prompt lists their paths. Copies are never deleted automatically.
 - Prompts too long to pass directly are saved to a file there, and Claude is asked to read it.
 - The launcher asks GitHub for the latest version number when it starts, and after that at most once a day when you open the popup.
-- Settings are in `~/.claude-launcher/config.json`.
+- Settings, groups included, are in `~/.claude-launcher/config.json`.
 
 ## Develop
 
