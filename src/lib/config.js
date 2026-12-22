@@ -2,7 +2,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const DEFAULTS = {
+  // folders whose subfolders are workspaces
   roots: [],
+  // workspaces added one by one
+  workspaces: [],
   hotkey: 'Alt+Shift+Space',
   // workspace path -> [{ path }]. Until the workspace has an entry in
   // `profiles`, also `on` for the ticked ones, as in version 0.7 and earlier.

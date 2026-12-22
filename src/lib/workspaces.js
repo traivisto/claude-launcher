@@ -36,9 +36,31 @@ async function recentSessions(projectsDir, workspace) {
   return sessions.sort((a, b) => b.time - a.time)
 }
 
-async function scanWorkspaces({ roots, projectsDir, lastUsed = {} }) {
+async function describeWorkspace(dir, projectsDir, lastUsed) {
+  const isClaude = CLAUDE_MARKERS.some((marker) => fs.existsSync(path.join(dir, marker)))
+  const [latest] = await recentSessions(projectsDir, dir)
+  return {
+    path: dir,
+    name: path.basename(dir),
+    isClaude: isClaude || Boolean(latest),
+    time: Math.max(latest?.time ?? 0, lastUsed[dir] ?? 0)
+  }
+}
+
+// `roots` are folders whose subfolders are workspaces, `single` workspaces
+// added one by one.
+async function scanWorkspaces({ roots, single = [], projectsDir, lastUsed = {} }) {
   const found = new Map()
   const unreadable = []
+  for (const dir of single) {
+    try {
+      if (!(await fsp.stat(dir)).isDirectory()) throw new Error('Not a folder')
+    } catch {
+      unreadable.push(dir)
+      continue
+    }
+    found.set(dir, await describeWorkspace(dir, projectsDir, lastUsed))
+  }
   for (const root of roots) {
     let entries
     try {
@@ -51,14 +73,7 @@ async function scanWorkspaces({ roots, projectsDir, lastUsed = {} }) {
       if (!entry.isDirectory() || entry.name.startsWith('.') || SKIP.has(entry.name)) continue
       const dir = path.join(root, entry.name)
       if (found.has(dir)) continue
-      const isClaude = CLAUDE_MARKERS.some((marker) => fs.existsSync(path.join(dir, marker)))
-      const [latest] = await recentSessions(projectsDir, dir)
-      found.set(dir, {
-        path: dir,
-        name: entry.name,
-        isClaude: isClaude || Boolean(latest),
-        time: Math.max(latest?.time ?? 0, lastUsed[dir] ?? 0)
-      })
+      found.set(dir, await describeWorkspace(dir, projectsDir, lastUsed))
     }
   }
   const workspaces = [...found.values()].sort(

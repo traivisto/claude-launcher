@@ -2,7 +2,7 @@ const api = window.launcher
 const $ = (id) => document.getElementById(id)
 const isMac = api.platform === 'darwin'
 
-let state = { workspaces: [], hidden: [], roots: [], unreadable: [], sessions: [] }
+let state = { workspaces: [], hidden: [], roots: [], single: [], unreadable: [], sessions: [] }
 let selected = null
 let attached = []
 let launching = false
@@ -738,22 +738,29 @@ function hotkeyFrom(event) {
   return usable ? [...modifiers, key].join('+') : null
 }
 
-function renderSettings() {
-  const rows = state.roots.map((root) => {
+function folderRows(folders, removeChannel) {
+  return folders.map((folder) => {
     const row = element('div', 'root')
-    const missing = state.unreadable.includes(root)
+    const missing = state.unreadable.includes(folder)
     row.append(
       icon('folder'),
-      element('span', '', missing ? `${root} (can't be opened)` : root),
-      removeButton(`Remove ${root}`, async () => {
-        await call('remove-root', root)
+      element('span', '', missing ? `${folder} (can't be opened)` : folder),
+      removeButton(`Remove ${folder}`, async () => {
+        await call(removeChannel, folder)
         await refresh()
       })
     )
     return row
   })
+}
+
+function renderSettings() {
+  const rows = folderRows(state.roots, 'remove-root')
   if (!rows.length) rows.push(element('p', 'hint', 'Add the folder that holds your projects. Each folder inside it becomes a workspace.'))
   $('roots').replaceChildren(...rows)
+  const single = folderRows(state.single, 'remove-workspace')
+  if (!single.length) single.push(element('p', 'hint', 'Add a project folder that is somewhere else. It becomes a workspace as it is.'))
+  $('single-workspaces').replaceChildren(...single)
   $('hidden-group').hidden = !state.hidden.length
   $('hidden-workspaces').replaceChildren(
     ...state.hidden.map(({ name, path }) => {
@@ -943,6 +950,10 @@ $('add-folder').onclick = async () => {
 }
 $('add-root').onclick = async () => {
   await call('add-root')
+  await refresh()
+}
+$('add-workspace').onclick = async () => {
+  await call('add-workspace')
   await refresh()
 }
 $('open-at-login').onchange = () => call('set-open-at-login', $('open-at-login').checked)

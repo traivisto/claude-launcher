@@ -397,7 +397,7 @@ function handle(channel, action) {
 }
 
 handle('state', async () => {
-  const scan = await scanWorkspaces({ roots: config.roots, projectsDir: PROJECTS_DIR, lastUsed: config.lastUsed })
+  const scan = await scanWorkspaces({ roots: config.roots, single: config.workspaces, projectsDir: PROJECTS_DIR, lastUsed: config.lastUsed })
   workspaces = scan.workspaces
     .filter((item) => !config.hidden.includes(item.path))
     .map((item) => ({ ...item, app: config.apps[item.path] ?? 'code', profiles: profilesOf(config, item.path) }))
@@ -407,6 +407,7 @@ handle('state', async () => {
     hidden: config.hidden.map((dir) => ({ path: dir, name: path.basename(dir) })),
     update: updateInfo(),
     roots: config.roots,
+    single: config.workspaces,
     hotkey: config.hotkey,
     hotkeyOk,
     sessions: tracker.sessions,
@@ -531,6 +532,16 @@ handle('remove-root', (root) => {
   config.roots = config.roots.filter((item) => item !== root)
   save()
 })
+handle('add-workspace', async () => {
+  const picked = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'multiSelections'] })
+  config.workspaces = [...new Set([...config.workspaces, ...picked.filePaths])]
+  config.hidden = config.hidden.filter((dir) => !picked.filePaths.includes(dir))
+  save()
+})
+handle('remove-workspace', (dir) => {
+  config.workspaces = config.workspaces.filter((item) => item !== dir)
+  save()
+})
 handle('set-hotkey', (hotkey) => {
   if (!registerHotkey(hotkey)) {
     hotkeyOk = registerHotkey(config.hotkey)
@@ -565,7 +576,7 @@ if (!app.requestSingleInstanceLock()) {
     createTray()
     createTracker()
     hotkeyOk = registerHotkey(config.hotkey)
-    const needsSetup = !config.roots.length || !hotkeyOk
+    const needsSetup = !(config.roots.length || config.workspaces.length) || !hotkeyOk
     const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin
     checkForUpdate()
     if (!hidden || needsSetup) showWindow(needsSetup ? 'settings' : 'launch')

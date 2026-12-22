@@ -16,7 +16,7 @@ Download the file for your computer from the [latest release](https://github.com
 
 **Update:** the popup shows an **Update** button when a newer version is out. Download it, quit the launcher from its tray or menu bar icon, and replace the old app in the same place. Your settings are kept.
 
-On first start, add the folder that holds your projects. Settings aren't shared between computers.
+On first start, add the folder that holds your projects. Each folder inside it becomes a workspace. To add a project folder that is somewhere else, add it under **Single workspaces** in Settings. Settings aren't shared between computers.
 
 ## Use
 
@@ -68,7 +68,7 @@ To have the popup close after sending instead, untick **Show this list after sen
 
 ## How it works
 
-- Every folder directly inside the folders chosen in Settings is a workspace. Those with a `.claude` folder, a `CLAUDE.md` or Claude Code history come first, most recent at the top.
+- Every folder directly inside the folders chosen in Settings is a workspace, as is each single workspace added there. Those with a `.claude` folder, a `CLAUDE.md` or Claude Code history come first, most recent at the top.
 - Extra folders are suggested from the workspace's `CLAUDE.md` and from files its recent sessions used. Ticks are remembered for each profile of a workspace.
 - Sending in the background or opening in the desktop app writes the ticked folders to `permissions.additionalDirectories` in the workspace's `.claude/settings.local.json`. Only entries the launcher added are ever removed. Terminal launches use `--add-dir` instead.
 - Saved prompts are in the workspace's `.claude/launcher-prompts.json`. Those shown in every workspace are in `launcher-prompts.json` in the folder that holds the workspaces. Both follow the projects if the folders sync. In a git project, the prompts can end up in the repo.

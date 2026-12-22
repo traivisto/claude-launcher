@@ -43,6 +43,24 @@ test('scan lists recent Claude workspaces first and plain folders last', async (
   assert.deepEqual(unreadable, [path.join(dir, 'gone')])
 })
 
+test('a single workspace is listed as it is, not its subfolders', async (t) => {
+  const dir = tempDir(t)
+  const projectsDir = path.join(dir, 'projects')
+  const app = path.join(dir, 'elsewhere', 'app')
+  write(path.join(app, 'CLAUDE.md'))
+  fs.mkdirSync(path.join(app, 'src'))
+  const root = path.join(dir, 'root')
+  fs.mkdirSync(path.join(root, 'other'), { recursive: true })
+  write(path.join(dir, 'a-file.txt'))
+  const { workspaces, unreadable } = await scanWorkspaces({
+    roots: [root],
+    single: [app, path.join(dir, 'gone'), path.join(dir, 'a-file.txt')],
+    projectsDir
+  })
+  assert.deepEqual(workspaces.map((item) => [item.name, item.isClaude]), [['app', true], ['other', false]])
+  assert.deepEqual(unreadable, [path.join(dir, 'gone'), path.join(dir, 'a-file.txt')])
+})
+
 test('folders are suggested from CLAUDE.md and from files past sessions used', async (t) => {
   const dir = tempDir(t)
   const projectsDir = path.join(dir, 'projects')
